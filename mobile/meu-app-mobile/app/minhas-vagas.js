@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecruiterVacancyCard from "../components/jobs/RecruiterVacancyCard";
+import SkeletonList from "../components/ui/Skeleton";
 import { useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
 import { apiFetch } from "../lib/api";
@@ -239,9 +240,7 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
         />
       </View>
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <SkeletonList count={4} />
       ) : error ? (
         <View style={styles.center}>
           <Feather name="wifi-off" size={28} color={colors.muted} />
@@ -265,8 +264,9 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
           renderSectionHeader={({ section }) => (
             <Text style={styles.sectionTitle}>{section.title}</Text>
           )}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <RecruiterVacancyCard
+              index={index}
               vacancy={item}
               onCandidates={() => router.push({ pathname: "/candidatos-vaga", params: { vacancyId: String(item.id) } })}
               onEdit={() => editVacancy(item)}

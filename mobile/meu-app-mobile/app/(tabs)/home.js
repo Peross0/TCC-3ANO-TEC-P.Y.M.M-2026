@@ -24,6 +24,7 @@ import { apiFetch, clearToken, getAssetUrl } from "../../lib/api";
 import { formatBrasiliaDateTime, parseApiDate } from "../../lib/dateTime";
 
 import JobCard from "../../components/jobs/JobCard";
+import SkeletonList from "../../components/ui/Skeleton";
 import RecruiterHome from "../../components/jobs/RecruiterHome";
 import Header from "../../components/layout/Header";
 import NotificationModal from "../../components/modals/NotificationModal";
@@ -1084,12 +1085,7 @@ function CandidateHomeScreen() {
               )}
 
               {loadingJobs ? (
-                <View style={styles.emptyContainer}>
-                  <ActivityIndicator size="large" color={colors.tint} />
-                  <Text style={styles.emptySubText}>
-                    Carregando vagas do portal…
-                  </Text>
-                </View>
+                <SkeletonList count={3} style={{ paddingHorizontal: 0 }} />
               ) : jobsError ? (
                 <View style={styles.emptyContainer}>
                   <Feather name="wifi-off" size={30} color={colors.muted} />
@@ -1122,6 +1118,7 @@ function CandidateHomeScreen() {
                       )}
                       <JobCard
                         item={job}
+                        index={index}
                         onApply={applyToJob}
                         isApplied={appliedVacancyIdSet.has(
                           String(job.vacancyId),

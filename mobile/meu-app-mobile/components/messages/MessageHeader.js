@@ -3,13 +3,21 @@ import { useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useAppPreferences } from "../../context/PreferencesContext";
 
-export default function MessageHeader({ activeChat, onBack, onRefresh }) {
+export default function MessageHeader({ activeChat, onBack, onRefresh, onOpenProfile }) {
   const [failedLogoUri, setFailedLogoUri] = useState(null);
   const { colors, preferences } = useAppPreferences();
   const styles = makeStyles(colors, preferences.large_text);
   if (!activeChat) return null;
   const showLogo =
     activeChat.companyLogoUri && failedLogoUri !== activeChat.companyLogoUri;
+  const ProfileArea = onOpenProfile ? TouchableOpacity : View;
+  const profileAreaProps = onOpenProfile
+    ? {
+        onPress: onOpenProfile,
+        accessibilityRole: "button",
+        accessibilityLabel: `Ver perfil de ${activeChat.company}`,
+      }
+    : {};
 
   return (
     <View style={styles.chatHeader}>
@@ -17,29 +25,37 @@ export default function MessageHeader({ activeChat, onBack, onRefresh }) {
         <Feather name="arrow-left" size={22} color={colors.text} />
       </TouchableOpacity>
 
-      <View style={styles.avatarSmall}>
-        {showLogo ? (
-          <Image
-            source={{ uri: activeChat.companyLogoUri }}
-            style={styles.companyLogoImage}
-            onError={() => setFailedLogoUri(activeChat.companyLogoUri)}
-          />
-        ) : (
-          <Feather
-            name={activeChat.contactType === "Candidato" ? "user" : "briefcase"}
-            size={18}
-            color={colors.primaryDark}
-          />
-        )}
-      </View>
+      <ProfileArea style={styles.profileArea} {...profileAreaProps}>
+        <View style={styles.avatarSmall}>
+          {showLogo ? (
+            <Image
+              source={{ uri: activeChat.companyLogoUri }}
+              style={styles.companyLogoImage}
+              onError={() => setFailedLogoUri(activeChat.companyLogoUri)}
+            />
+          ) : (
+            <Feather
+              name={activeChat.contactType === "Candidato" ? "user" : "briefcase"}
+              size={18}
+              color={colors.primaryDark}
+            />
+          )}
+        </View>
 
-      <View style={styles.chatHeaderInfo}>
-        <Text style={styles.chatHeaderCompany}>{activeChat.company}</Text>
-        <Text style={styles.chatHeaderJob}>
-          {activeChat.contactType ? `${activeChat.contactType} · ` : ""}
-          {activeChat.jobTitle}
-        </Text>
-      </View>
+        <View style={styles.chatHeaderInfo}>
+          <Text style={styles.chatHeaderCompany}>{activeChat.company}</Text>
+          <Text style={styles.chatHeaderJob}>
+            {activeChat.contactType ? `${activeChat.contactType} · ` : ""}
+            {activeChat.jobTitle}
+          </Text>
+          {onOpenProfile ? (
+            <Text style={styles.profileHint}>Toque para ver o perfil</Text>
+          ) : null}
+        </View>
+        {onOpenProfile ? (
+          <Feather name="chevron-right" size={18} color={colors.muted} />
+        ) : null}
+      </ProfileArea>
       {onRefresh ? (
         <TouchableOpacity
           onPress={onRefresh}
@@ -77,6 +93,8 @@ function makeStyles(colors, largeText) {
       alignItems: "center",
     },
     companyLogoImage: { width: "100%", height: "100%", borderRadius: 18 },
+    profileArea: { flex: 1, flexDirection: "row", alignItems: "center" },
+    profileHint: { fontSize: 10 * scale, color: colors.tint, marginTop: 1 },
     chatHeaderInfo: {
       marginLeft: 10,
       flex: 1,

@@ -16,6 +16,7 @@ export async function listMessages(userId) {
       'interests.id as application_id',
       'interests.user_id as candidate_id',
       'candidates.full_name as candidate_name',
+      'candidates.avatar_url as candidate_avatar_url',
       'vacancies.user_id as recruiter_id',
       'recruiters.full_name as recruiter_name',
       'vacancies.company_name',

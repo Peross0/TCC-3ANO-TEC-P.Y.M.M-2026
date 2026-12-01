@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useWindowDimensions } from 'react-native';
 
+const subscribe = () => () => {};
+
+// Retorna 0 na renderização do servidor/hidratação e a largura real depois dela
 export function useHydratedWidth() {
   const { width } = useWindowDimensions();
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isClient = useSyncExternalStore(subscribe, () => true, () => false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  return isHydrated ? width : 0;
+  return isClient ? width : 0;
 }

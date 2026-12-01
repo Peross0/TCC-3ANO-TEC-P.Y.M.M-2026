@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
     RefreshControl,
     ScrollView,
     StatusBar,
@@ -19,6 +18,7 @@ import Header from "../layout/Header";
 import NotificationModal from "../modals/NotificationModal";
 import ProfileMenuModal from "../modals/ProfileMenuModal";
 import RecruiterVacancyCard from "./RecruiterVacancyCard";
+import SkeletonList from "../ui/Skeleton";
 import RecruiterVacancyFilters from "./RecruiterVacancyFilters";
 
 const EMPTY_VACANCY_FILTERS = {
@@ -286,8 +286,9 @@ export default function RecruiterHome() {
             styles={styles}
           />
         ) : visiblePublicVacancies.length ? (
-          visiblePublicVacancies.map((vacancy) => (
+          visiblePublicVacancies.map((vacancy, index) => (
             <RecruiterVacancyCard
+              index={index}
               key={String(vacancy.id)}
               vacancy={vacancy}
               onPress={() => router.push(`/vaga/${vacancy.id}`)}
@@ -325,8 +326,9 @@ export default function RecruiterHome() {
             styles={styles}
           />
         ) : myVacancies.length ? (
-          myVacancies.map((vacancy) => (
+          myVacancies.map((vacancy, index) => (
             <RecruiterVacancyCard
+              index={index}
               key={String(vacancy.id)}
               vacancy={vacancy}
               compact
@@ -368,13 +370,8 @@ function SectionHeading({ title, caption, action, onAction, styles }) {
   );
 }
 
-function LoadingState({ message, styles }) {
-  return (
-    <View style={styles.feedback}>
-      <ActivityIndicator size="small" color={styles.tintColor} />
-      <Text style={styles.feedbackMessage}>{message}</Text>
-    </View>
-  );
+function LoadingState({ styles }) {
+  return <SkeletonList count={2} style={{ paddingHorizontal: 0 }} />;
 }
 
 function FeedbackState({ icon, title, message, action, onAction, styles }) {

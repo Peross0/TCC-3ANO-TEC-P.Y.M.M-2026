@@ -1,4 +1,5 @@
 import * as recruiterService from "./service.js";
+import { sendDocumentFile } from "../users/controller.js";
 
 export async function getProfile(req, res) {
   const result = await recruiterService.getProfile(req.user.id);
@@ -123,4 +124,10 @@ export async function getCandidateProfile(req, res) {
     Number(id),
   );
   res.json(result);
+}
+
+export async function downloadCandidateDocument(req, res) {
+  const { id, documentId } = req.validated.params;
+  const document = await recruiterService.getCandidateDocumentFile(req.user.id, id, documentId);
+  sendDocumentFile(res, document);
 }

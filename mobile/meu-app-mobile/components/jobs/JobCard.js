@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import FadeInView from '../ui/FadeInView';
 
 export default function JobCard({
   item,
@@ -11,12 +12,13 @@ export default function JobCard({
   isFavorite = false,
   isSavingFavorite = false,
   onToggleFavorite,
+  index = 0,
 }) {
   const { colors, preferences } = useAppPreferences();
   const styles = makeStyles(colors, preferences.large_text);
 
   return (
-
+    <FadeInView index={index}>
     <View style={[styles.card, preferences.high_contrast && styles.highContrastCard]}>
       <View style={styles.cardHeader}>
         <View style={styles.companyLogo}>
@@ -78,6 +80,7 @@ export default function JobCard({
         </View>
       </View>
     </View>
+    </FadeInView>
   );
 }
 

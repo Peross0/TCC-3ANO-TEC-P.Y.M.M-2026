@@ -29,6 +29,11 @@ export async function uploadDocument(req, res) {
 
 export async function downloadDocument(req, res) {
   const document = await userService.getDocumentFile(req.user.id, req.validated.params.documentId);
+  sendDocumentFile(res, document);
+}
+
+// Cabeçalhos restritivos: o arquivo nunca é interpretado/executado pelo navegador
+export function sendDocumentFile(res, document) {
   res.set({
     'Cache-Control': 'private, no-store',
     'Content-Security-Policy': 'sandbox',

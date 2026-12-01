@@ -27,6 +27,7 @@ export default function TabLayout() {
       }}
       screenOptions={{
         headerShown: false,
+        animation: "fade",
         tabBarActiveTintColor: colors.tint,
         tabBarInactiveTintColor: colors.muted,
         tabBarShowLabel: false,

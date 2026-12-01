@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AnimatedScreen from "../../components/layout/AnimatedScreen";
 import MessageHeader from "../../components/messages/MessageHeader";
+import CandidateProfileModal from "../../components/messages/CandidateProfileModal";
 import MessageInput from "../../components/messages/MessageInput";
 import { useAppPreferences } from "../../context/PreferencesContext";
 import { SessionContext } from "../../context/SessionContext";
@@ -54,6 +55,7 @@ export default function MessagesScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileCandidateId, setProfileCandidateId] = useState(null);
   const isPollingMessages = useRef(false);
   const messagesListRef = useRef(null);
   const isNearLatestMessage = useRef(true);
@@ -86,9 +88,12 @@ export default function MessagesScreen() {
             company: isRecruiter
               ? conversation.candidate_name
               : conversation.company_name || conversation.recruiter_name,
-            companyLogoUri: isRecruiter
-              ? null
-              : getAssetUrl(conversation.company_logo_url),
+            companyLogoUri: getAssetUrl(
+              isRecruiter
+                ? conversation.candidate_avatar_url
+                : conversation.company_logo_url,
+            ),
+            candidateId: isRecruiter ? conversation.candidate_id : null,
             contactType: isRecruiter ? "Candidato" : null,
             candidateInitial: isRecruiter
               ? (conversation.candidate_name || "C")
@@ -211,6 +216,11 @@ export default function MessagesScreen() {
           <MessageHeader
             activeChat={activeChat}
             onRefresh={() => loadMessages(true, true)}
+            onOpenProfile={
+              activeChat.candidateId != null
+                ? () => setProfileCandidateId(activeChat.candidateId)
+                : undefined
+            }
             onBack={() => {
               setActiveApplicationId(null);
               setDismissedRequestedApplicationId(
@@ -294,6 +304,11 @@ export default function MessagesScreen() {
               <Text style={styles.sendingText}>Enviando mensagem...</Text>
             )}
           </KeyboardAvoidingView>
+          <CandidateProfileModal
+            visible={profileCandidateId != null}
+            candidateId={profileCandidateId}
+            onClose={() => setProfileCandidateId(null)}
+          />
         </SafeAreaView>
       </AnimatedScreen>
     );

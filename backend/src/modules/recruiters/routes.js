@@ -81,5 +81,10 @@ router.get(
   validate(recruiterSchemas.vacancyParamsSchema),
   recruiterController.getCandidateProfile,
 );
+router.get(
+  "/candidates/:id/documents/:documentId",
+  validate(recruiterSchemas.candidateDocumentParamsSchema),
+  recruiterController.downloadCandidateDocument,
+);
 
 export default router;

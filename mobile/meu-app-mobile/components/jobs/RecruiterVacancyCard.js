@@ -7,6 +7,7 @@ import {
     View,
 } from "react-native";
 import { useAppPreferences } from "../../context/PreferencesContext";
+import FadeInView from "../ui/FadeInView";
 import { formatBrasiliaDateTime, parseApiDate } from "../../lib/dateTime";
 
 const WORK_MODELS = {
@@ -42,6 +43,7 @@ export default function RecruiterVacancyCard({
   canEdit = vacancy.status !== "OPEN",
   isUpdating = false,
   compact = false,
+  index = 0,
 }) {
   const { colors, preferences } = useAppPreferences();
   const styles = makeStyles(colors, preferences.large_text);
@@ -50,6 +52,7 @@ export default function RecruiterVacancyCard({
   const cardProps = isPublic ? { onPress, activeOpacity: 0.78 } : {};
 
   return (
+    <FadeInView index={index}>
     <Card style={styles.card} {...cardProps}>
       <View style={styles.topline}>
         <View style={styles.heading}>
@@ -234,6 +237,7 @@ export default function RecruiterVacancyCard({
         </>
       )}
     </Card>
+    </FadeInView>
   );
 }
 

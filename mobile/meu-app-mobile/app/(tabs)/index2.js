@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { Redirect, useFocusEffect } from "expo-router";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import {
-    ActivityIndicator,
     FlatList,
     Image,
     Linking,
@@ -19,6 +18,8 @@ import { useAppPreferences } from "../../context/PreferencesContext";
 import { SessionContext } from "../../context/SessionContext";
 import { apiFetch, getAssetUrl } from "../../lib/api";
 import { formatBrasiliaDateTime } from "../../lib/dateTime";
+import FadeInView from "../../components/ui/FadeInView";
+import SkeletonList from "../../components/ui/Skeleton";
 
 const normalizarTexto = (valor) =>
   String(valor || "")
@@ -130,9 +131,7 @@ export default function EmpresasScreen() {
         </View>
       </View>
       {carregando ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <SkeletonList count={5} />
       ) : (
         <FlatList
           data={empresasFiltradas}
@@ -157,7 +156,8 @@ export default function EmpresasScreen() {
               </View>
             ) : null
           }
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
+            <FadeInView index={index}>
             <TouchableOpacity
               style={styles.companyCard}
               onPress={() => abrirEmpresa(item)}
@@ -186,6 +186,7 @@ export default function EmpresasScreen() {
               </View>
               <Feather name="chevron-right" size={21} color={colors.muted} />
             </TouchableOpacity>
+            </FadeInView>
           )}
           ListEmptyComponent={
             !erro ? (

@@ -1,9 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import * as Sharing from "expo-sharing";
 import { useContext, useEffect, useState } from "react";
 import {
     ActivityIndicator,
@@ -23,7 +21,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AnimatedScreen from "../components/layout/AnimatedScreen";
 import { useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
-import { API_URL, apiFetch, getAssetUrl, getToken } from "../lib/api";
+import { apiFetch, getAssetUrl } from "../lib/api";
+import { formatDocumentSize, openDocumentFile } from "../lib/documentFiles";
 
 export default function PerfilScreen() {
   const { sessionData, setSessionData } = useContext(SessionContext);
@@ -257,82 +256,14 @@ export default function PerfilScreen() {
 
   const openDocument = async (document, action) => {
     if (documentActionId) return;
-    let previewWindow = null;
-    if (Platform.OS === "web" && action === "view") {
-      previewWindow = globalThis.open("", "_blank");
-      if (previewWindow) previewWindow.opener = null;
-    }
-
     setDocumentActionId(document.id);
     try {
-      if (Platform.OS === "web") {
-        const content = await apiFetch(`/users/me/documents/${document.id}`, {
-          responseType: "blob",
-          timeoutMs: 120000,
-        });
-        const blob = new Blob([content], {
-          type: document.mime_type || "application/octet-stream",
-        });
-        const canPreview =
-          document.mime_type === "application/pdf" ||
-          ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(
-            document.mime_type,
-          );
-
-        if (action === "view" && canPreview && previewWindow) {
-          const objectUrl = URL.createObjectURL(blob);
-          previewWindow.location.replace(objectUrl);
-          previewWindow.addEventListener(
-            "beforeunload",
-            () => URL.revokeObjectURL(objectUrl),
-            { once: true },
-          );
-        } else {
-          previewWindow?.close();
-          const objectUrl = URL.createObjectURL(blob);
-          const link = globalThis.document.createElement("a");
-          link.href = objectUrl;
-          link.download = document.name;
-          globalThis.document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-        }
-        return;
-      }
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error(
-          "Não há um aplicativo disponível para abrir ou compartilhar este arquivo.",
-        );
-      }
-      const token = await getToken();
-      if (!token || !FileSystem.cacheDirectory) {
-        throw new Error(
-          "Não foi possível acessar a sessão ou o armazenamento temporário.",
-        );
-      }
-      const localName =
-        document.name
-          .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
-          .slice(0, 180) || "documento";
-      const localUri = `${FileSystem.cacheDirectory}document-${document.id}-${localName}`;
-      const result = await FileSystem.downloadAsync(
-        `${API_URL}/users/me/documents/${document.id}`,
-        localUri,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      if (result.status < 200 || result.status >= 300) {
-        throw new Error(
-          "Não foi possível baixar o documento. Entre novamente e tente de novo.",
-        );
-      }
-      await Sharing.shareAsync(result.uri, {
-        mimeType: document.mime_type || "application/octet-stream",
-        dialogTitle: document.name,
+      await openDocumentFile({
+        path: `/users/me/documents/${document.id}`,
+        document,
+        action,
       });
     } catch (error) {
-      previewWindow?.close();
       Alert.alert(
         "Não foi possível abrir o documento",
         error.message || "Tente novamente.",
@@ -720,14 +651,6 @@ export default function PerfilScreen() {
       </KeyboardAvoidingView>
     </AnimatedScreen>
   );
-}
-
-function formatDocumentSize(value) {
-  const size = Number(value);
-  if (!Number.isFinite(size) || size < 0) return "";
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function Field({ colors, styles, label, ...inputProps }) {

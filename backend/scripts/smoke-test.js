@@ -5,6 +5,16 @@ import { DatabaseSync } from "node:sqlite";
 const baseUrl = process.env.API_URL || "http://localhost:3000";
 const databasePath = process.env.DATABASE_PATH || "./data/conectafacil.db";
 
+// CPF valido e unico por execucao, para o teste poder rodar varias vezes no mesmo banco.
+function makeCpf() {
+  const digits = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  for (const size of [9, 10]) {
+    const sum = digits.reduce((acc, d, i) => acc + d * (size + 1 - i), 0);
+    digits.push(((sum * 10) % 11) % 10);
+  }
+  return digits.join("");
+}
+
 async function request(path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     headers: {
@@ -113,7 +123,7 @@ const registered = await request("/api/auth/register", {
     full_name: "Cadastro Smoke",
     user_type: "CANDIDATE",
     document_type: "CPF",
-    document_number: "16899535009",
+    document_number: makeCpf(),
   },
 });
 expectStatus(registered, 201, "registration without code verification");
@@ -1037,6 +1047,9 @@ cleanupDb
   .prepare("DELETE FROM users WHERE email = ?")
   .run("second-recruiter@smoke.test");
 cleanupDb.prepare("DELETE FROM users WHERE email = ?").run(registeredEmail);
+cleanupDb
+  .prepare("DELETE FROM users WHERE email LIKE 'recruiter-no-tax-%@smoke.test'")
+  .run();
 cleanupDb.close();
 
 console.log("Smoke tests passed.");

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +18,9 @@ import { useRouter } from 'expo-router';
 import { useAppPreferences } from '../context/PreferencesContext';
 import { apiFetch } from '../lib/api';
 import AnimatedScreen from '../components/layout/AnimatedScreen';
+import FadeInView from '../components/ui/FadeInView';
+import SkeletonList from '../components/ui/Skeleton';
+import useShake from '../components/ui/useShake';
 
 const CATEGORIES = [
   { id: 'SUGGESTION', label: 'Sugestão', icon: 'zap' },
@@ -43,7 +47,7 @@ export default function FeedbackScreen() {
   const router = useRouter();
   const { colors, isDark } = useAppPreferences();
   const styles = makeStyles(colors);
-
+  const { style: shakeStyle, shake } = useShake();
   const [category, setCategory] = useState('SUGGESTION');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -80,6 +84,7 @@ export default function FeedbackScreen() {
     if (subject.trim().length < 3) next.subject = 'Informe um assunto com pelo menos 3 caracteres.';
     if (message.trim().length < MIN_MESSAGE) next.message = `Descreva seu feedback com pelo menos ${MIN_MESSAGE} caracteres.`;
     setErrors(next);
+    if (Object.keys(next).length) shake();
     return Object.keys(next).length === 0;
   };
 
@@ -121,6 +126,7 @@ export default function FeedbackScreen() {
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {sent ? (
+              <FadeInView>
               <View style={styles.successBox} accessibilityRole="alert">
                 <Feather name="check-circle" size={20} color={colors.tint} />
                 <View style={styles.flex}>
@@ -128,9 +134,10 @@ export default function FeedbackScreen() {
                   <Text style={styles.successText}>Obrigado por contribuir. Acompanhe abaixo o andamento e a resposta da equipe.</Text>
                 </View>
               </View>
+              </FadeInView>
             ) : null}
 
-            <View style={styles.card}>
+            <Animated.View style={[styles.card, shakeStyle]}>
               <Text style={styles.label}>Categoria <Text style={styles.required}>*</Text></Text>
               <View style={styles.chips}>
                 {CATEGORIES.map((item) => {
@@ -195,19 +202,19 @@ export default function FeedbackScreen() {
                     </>
                   )}
               </TouchableOpacity>
-            </View>
+            </Animated.View>
 
             <Text style={styles.sectionTitle}>Meus feedbacks</Text>
-            {loadingHistory ? <ActivityIndicator color={colors.tint} style={styles.gap} /> : null}
+            {loadingHistory ? <SkeletonList count={2} style={{ paddingHorizontal: 0 }} /> : null}
             {historyError ? <Text style={styles.error}>{historyError}</Text> : null}
             {!loadingHistory && !historyError && history.length === 0 ? (
               <Text style={styles.empty}>Você ainda não enviou nenhum feedback.</Text>
             ) : null}
-            {history.map((item) => {
+            {history.map((item, index) => {
               const open = expandedId === item.id;
               return (
+                <FadeInView key={item.id} index={index}>
                 <TouchableOpacity
-                  key={item.id}
                   style={styles.historyCard}
                   onPress={() => setExpandedId(open ? null : item.id)}
                   activeOpacity={0.8}
@@ -231,6 +238,7 @@ export default function FeedbackScreen() {
                     </>
                   ) : null}
                 </TouchableOpacity>
+                </FadeInView>
               );
             })}
           </ScrollView>

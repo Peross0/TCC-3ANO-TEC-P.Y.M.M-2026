@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
 import { Animated } from "react-native";
-import { useAppPreferences } from "../../context/PreferencesContext";
+import useMotionEnabled from "../ui/useMotionEnabled";
 
 export default function AnimatedScreen({ children, style }) {
-  const { preferences } = useAppPreferences();
-  const [opacity] = useState(
-    () => new Animated.Value(preferences.reduce_motion ? 1 : 0),
-  );
-  const [translateY] = useState(
-    () => new Animated.Value(preferences.reduce_motion ? 0 : 12),
-  );
+  const motion = useMotionEnabled();
+  const [opacity] = useState(() => new Animated.Value(motion ? 0 : 1));
+  const [translateY] = useState(() => new Animated.Value(motion ? 12 : 0));
 
   useEffect(() => {
-    if (preferences.reduce_motion) {
+    if (!motion) {
       opacity.setValue(1);
       translateY.setValue(0);
       return undefined;
@@ -32,7 +28,7 @@ export default function AnimatedScreen({ children, style }) {
     ]);
     animation.start();
     return () => animation.stop();
-  }, [opacity, preferences.reduce_motion, translateY]);
+  }, [motion, opacity, translateY]);
 
   return (
     <Animated.View

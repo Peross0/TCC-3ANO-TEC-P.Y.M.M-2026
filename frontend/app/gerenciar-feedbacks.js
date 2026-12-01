@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import FadeIn from '../components/ui/FadeIn';
 import { apiFetch, clearSession, getSession } from '../lib/api';
 import { colors, theme } from '../lib/theme';
 
@@ -150,6 +151,10 @@ export default function GerenciarFeedbacks() {
             <Text style={styles.title}>Gerenciar Feedbacks</Text>
             <Text style={styles.subtitle}>Mensagens enviadas por candidatos e empresas</Text>
           </View>
+          <Pressable style={styles.ghostButton} onPress={() => router.push('/historico-atividades')} accessibilityRole="button">
+            <Feather name="activity" size={16} color={colors.textSecondary} />
+            <Text style={styles.ghostText}>Histórico de Atividades</Text>
+          </Pressable>
           <Pressable style={styles.ghostButton} onPress={signOut} accessibilityRole="button">
             <Feather name="log-out" size={16} color={colors.textSecondary} />
             <Text style={styles.ghostText}>Sair</Text>
@@ -157,11 +162,13 @@ export default function GerenciarFeedbacks() {
         </View>
 
         <View style={styles.summaryRow}>
-          {cards.map(([label, value]) => (
-            <View key={label} style={styles.summaryCard}>
+          {cards.map(([label, value], index) => (
+            <FadeIn key={label} index={index} style={styles.summaryFade}>
+            <View style={styles.summaryCard}>
               <Text style={styles.summaryValue}>{value ?? '–'}</Text>
               <Text style={styles.summaryLabel}>{label}</Text>
             </View>
+            </FadeIn>
           ))}
         </View>
 
@@ -192,8 +199,9 @@ export default function GerenciarFeedbacks() {
         {loading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
         {!loading && !error && data.data.length === 0 ? <Text style={styles.empty}>Nenhum feedback encontrado.</Text> : null}
 
-        {data.data.map((item) => (
-          <Pressable key={item.id} style={styles.row} onPress={() => open(item)} accessibilityRole="button">
+        {data.data.map((item, index) => (
+          <FadeIn key={item.id} index={index}>
+          <Pressable style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]} onPress={() => open(item)} accessibilityRole="button">
             <View style={styles.rowTop}>
               <Text style={styles.rowSubject} numberOfLines={1}>{item.subject}</Text>
               <View style={styles.badge}><Text style={styles.badgeText}>{statusLabel(item.status)}</Text></View>
@@ -202,6 +210,7 @@ export default function GerenciarFeedbacks() {
               {item.user_name} · {typeLabel(item.user_type)} · {CATEGORY_LABELS[item.category] || item.category} · {formatDateTime(item.created_at)}
             </Text>
           </Pressable>
+          </FadeIn>
         ))}
       </ScrollView>
 
@@ -275,6 +284,7 @@ const styles = StyleSheet.create({
   ghostButton: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10, borderRadius: theme.radii.medium, borderWidth: 1, borderColor: colors.border },
   ghostText: { color: colors.textSecondary, fontWeight: '700' },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing[3] },
+  summaryFade: { flexGrow: 1, flexBasis: 140 },
   summaryCard: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surface, borderRadius: theme.radii.large, borderWidth: 1, borderColor: colors.border, padding: theme.spacing[4] },
   summaryValue: { color: colors.primary, fontSize: 28, fontWeight: '800' },
   summaryLabel: { color: colors.textSecondary, fontSize: theme.typography.caption, marginTop: 4 },

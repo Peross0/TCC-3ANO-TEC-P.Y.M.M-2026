@@ -2,6 +2,10 @@ import { existsSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { getKnex } from "../../config/database.js";
 import { env } from "../../config/env.js";
+import {
+  getDocumentFile as getUserDocumentFile,
+  getDocuments as getUserDocuments,
+} from "../users/service.js";
 
 async function getOwnedVacancy(userId, vacancyId) {
   const knex = getKnex();
@@ -716,37 +720,17 @@ export async function updateCandidateStatus(
   };
 }
 
-export async function getCandidateProfile(userId, candidateId) {
+// Um recrutador só enxerga candidatos que se candidataram a vagas ativas dele
+async function assertRecruiterCanViewCandidate(userId, candidateId) {
   const knex = getKnex();
 
-  // Verify recruiter exists
   const recruiter = await knex("users")
     .where({ id: userId, user_type: "RECRUITER" })
     .whereNull("deleted_at")
-    .first();
+    .first("id");
 
   if (!recruiter) {
     const err = new Error("Recrutador não encontrado");
-    err.statusCode = 404;
-    throw err;
-  }
-
-  const candidate = await knex("users")
-    .where({ id: candidateId, user_type: "CANDIDATE" })
-    .whereNull("deleted_at")
-    .first(
-      "id",
-      "email",
-      "full_name",
-      "phone",
-      "avatar_url",
-      "document_type",
-      "document_number",
-      "created_at",
-    );
-
-  if (!candidate) {
-    const err = new Error("Candidato não encontrado");
     err.statusCode = 404;
     throw err;
   }
@@ -763,6 +747,40 @@ export async function getCandidateProfile(userId, candidateId) {
     err.statusCode = 404;
     throw err;
   }
+}
 
-  return { candidate };
+export async function getCandidateProfile(userId, candidateId) {
+  const knex = getKnex();
+
+  await assertRecruiterCanViewCandidate(userId, candidateId);
+
+  const candidate = await knex("users")
+    .where({ id: candidateId, user_type: "CANDIDATE" })
+    .whereNull("deleted_at")
+    .first(
+      "id",
+      "email",
+      "full_name",
+      "phone",
+      "course",
+      "avatar_url",
+      "document_type",
+      "document_number",
+      "created_at",
+    );
+
+  if (!candidate) {
+    const err = new Error("Candidato não encontrado");
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const documents = await getUserDocuments(candidateId);
+
+  return { candidate, documents };
+}
+
+export async function getCandidateDocumentFile(userId, candidateId, documentId) {
+  await assertRecruiterCanViewCandidate(userId, candidateId);
+  return getUserDocumentFile(candidateId, documentId);
 }

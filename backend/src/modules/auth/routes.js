@@ -18,5 +18,7 @@ router.post('/change-password-with-session', authMiddleware, validate(authSchema
 
 // Protected routes
 router.get('/me', authMiddleware, authController.me);
+// O JWT é stateless: o endpoint existe para o backend registrar o encerramento da sessão.
+router.post('/logout', authMiddleware, (req, res) => res.json({ message: 'Sessão encerrada.' }));
 
 export default router;

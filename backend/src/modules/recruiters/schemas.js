@@ -117,6 +117,13 @@ export const vacancyParamsSchema = z.object({
   }),
 });
 
+export const candidateDocumentParamsSchema = z.object({
+  params: z.object({
+    id: z.coerce.number().int().positive(),
+    documentId: z.coerce.number().int().positive(),
+  }),
+});
+
 export const updateCandidateStatusSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive(),

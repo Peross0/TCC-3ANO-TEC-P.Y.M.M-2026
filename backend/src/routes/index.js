@@ -9,9 +9,14 @@ import companyRoutes from '../modules/companies/routes.js';
 
 import { feedbackRouter, adminFeedbackRouter } from '../modules/feedback/routes.js';
 
+import { activityLogger } from '../modules/activity/middleware.js';
+import activityRoutes from '../modules/activity/routes.js';
+
 export const routes = Router();
 
+routes.use(activityLogger);
 routes.use('/auth', authRoutes);
+routes.use('/admin/activity-logs', activityRoutes);
 routes.use('/feedback', feedbackRouter);
 routes.use('/admin/feedbacks', adminFeedbackRouter);
 routes.use('/users', userRoutes);

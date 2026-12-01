@@ -3,7 +3,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useEffect, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
+    Animated,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -17,6 +17,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
 import { apiFetch } from "../lib/api";
+import FadeInView from "../components/ui/FadeInView";
+import useShake from "../components/ui/useShake";
 
 const CHOICES = {
   work_model: [
@@ -85,7 +87,18 @@ export default function CreateVacancyScreen() {
   const [publishError, setPublishError] = useState("");
   const [loadingVacancy, setLoadingVacancy] = useState(isEditing);
   const [loadError, setLoadError] = useState("");
+  const [published, setPublished] = useState(null);
+  const { style: shakeStyle, shake } = useShake();
 
+  const publishAnother = () => {
+    setForm({
+      ...INITIAL_FORM,
+      company_name: form.company_name,
+      company_description: form.company_description,
+    });
+    setErrors({});
+    setPublished(null);
+  };
   useEffect(() => {
     if (!vacancyId) return undefined;
     let active = true;
@@ -205,6 +218,7 @@ export default function CreateVacancyScreen() {
     }
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length) {
+      shake();
       return;
     }
 
@@ -218,8 +232,8 @@ export default function CreateVacancyScreen() {
       location: form.location.trim(),
       work_model: form.work_model,
       contract_type: form.contract_type,
-      experience_level: form.experience_level || null,
-      work_schedule: form.work_schedule || null,
+      experience_level: form.experience_level || (isEditing ? null : undefined),
+      work_schedule: form.work_schedule || (isEditing ? null : undefined),
       salary_min: isEditing ? (salaryMin ?? null) : salaryMin,
       salary_max: isEditing ? (salaryMax ?? null) : salaryMax,
     };
@@ -245,19 +259,7 @@ export default function CreateVacancyScreen() {
           ? { ...current, recruiterVacanciesUpdatedAt: Date.now() }
           : current,
       );
-      Alert.alert(
-        isEditing ? "Vaga atualizada" : "Vaga publicada",
-        isEditing
-          ? "As alterações foram salvas com sucesso."
-          : "A oportunidade foi salva e já está disponível para candidatos.",
-        [
-          {
-            text: "Ver minhas vagas",
-            onPress: () => router.navigate("/(tabs)/gerenciar-vagas"),
-          },
-          { text: "Continuar", style: "cancel" },
-        ],
-      );
+      setPublished({ title: jobTitle, editing: isEditing });
     } catch (error) {
       setPublishError(
         error.message || "Verifique sua conexão e tente novamente.",
@@ -269,6 +271,45 @@ export default function CreateVacancyScreen() {
 
   if (sessionData?.user?.user_type !== "RECRUITER") {
     return <Redirect href={sessionData?.user ? "/(tabs)/home" : "/"} />;
+  }
+
+  if (published) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingState}>
+          <FadeInView distance={18} style={styles.successWrap}>
+            <View style={styles.successIcon}>
+              <Feather name="check" size={34} color={colors.buttonText} />
+            </View>
+            <Text style={styles.successTitle} accessibilityRole="alert">
+              {published.editing ? "Vaga atualizada!" : "Vaga publicada!"}
+            </Text>
+            <Text style={styles.feedbackText}>
+              {published.editing
+                ? "As alterações foram salvas com sucesso."
+                : `“${published.title}” já está disponível para os candidatos.`}
+            </Text>
+            <TouchableOpacity
+              style={styles.submitButton}
+              onPress={() => router.navigate("/(tabs)/gerenciar-vagas")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.submitText}>Ver minhas vagas</Text>
+              <Feather name="arrow-right" size={17} color={colors.buttonText} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={published.editing ? () => setPublished(null) : publishAnother}
+              style={styles.backButton}
+              accessibilityRole="button"
+            >
+              <Text style={styles.retryText}>
+                {published.editing ? "Continuar editando" : "Publicar outra vaga"}
+              </Text>
+            </TouchableOpacity>
+          </FadeInView>
+        </View>
+      </SafeAreaView>
+    );
   }
 
   if (loadingVacancy) {
@@ -332,12 +373,12 @@ export default function CreateVacancyScreen() {
           showsVerticalScrollIndicator={false}
         >
           {Object.keys(errors).length ? (
-            <View style={styles.summaryError}>
+            <Animated.View style={[styles.summaryError, shakeStyle]}>
               <Feather name="alert-circle" size={18} color={colors.error} />
               <Text style={styles.summaryErrorText}>
                 Revise os campos destacados antes de continuar.
               </Text>
-            </View>
+            </Animated.View>
           ) : null}
           <Section
             icon="briefcase"
@@ -679,6 +720,21 @@ function makeStyles(colors, largeText) {
   const scale = largeText ? 1.12 : 1;
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.background },
+    successWrap: { alignItems: "center", gap: 14, width: "100%", maxWidth: 420 },
+    successIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.tint,
+    },
+    successTitle: {
+      color: colors.text,
+      fontSize: 22 * scale,
+      fontWeight: "800",
+      textAlign: "center",
+    },
     header: {
       flexDirection: "row",
       alignItems: "center",

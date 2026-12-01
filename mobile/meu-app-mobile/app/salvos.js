@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useState } from "react";
 import {
-    ActivityIndicator,
     Alert,
     ScrollView,
     StatusBar,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import JobCard from "../components/jobs/JobCard";
+import SkeletonList from "../components/ui/Skeleton";
 import AnimatedScreen from "../components/layout/AnimatedScreen";
 import { useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
@@ -196,10 +196,7 @@ export default function SavedVacanciesScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.state}>
-            <ActivityIndicator size="large" color={colors.tint} />
-            <Text style={styles.stateText}>Carregando vagas salvas...</Text>
-          </View>
+          <SkeletonList count={3} style={{ paddingHorizontal: 0 }} />
         ) : errorMessage ? (
           <View style={styles.state}>
             <Feather name="wifi-off" size={28} color={colors.muted} />
@@ -237,9 +234,10 @@ export default function SavedVacanciesScreen() {
               {favorites.length}{" "}
               {favorites.length === 1 ? "vaga salva" : "vagas salvas"}
             </Text>
-            {favorites.map((job) => (
+            {favorites.map((job, index) => (
               <JobCard
                 key={job.id}
+                index={index}
                 item={job}
                 onApply={applyToVacancy}
                 isApplying={applyingId === String(job.vacancyId)}

@@ -36,6 +36,14 @@ export async function saveSession(token, user) {
 
 export async function clearSession() {
   try {
+    // Registro de logout no backend (melhor esforço: não impede a saída local).
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
+    if (token && API_URL) {
+      await fetch(`${API_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'X-Client-Platform': 'web' },
+      }).catch(() => {});
+    }
     await AsyncStorage.removeItem(TOKEN_KEY);
     await AsyncStorage.removeItem('conecta_facil_user');
   } catch (error) {
@@ -78,6 +86,7 @@ export async function apiFetch(path, options = {}) {
   const { responseType, ...fetchOptions } = options;
   const headers = {
     ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+    'X-Client-Platform': 'web',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
