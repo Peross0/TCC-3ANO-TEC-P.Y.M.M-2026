@@ -1,9 +1,29 @@
 import { Stack, useSegments } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { PreferencesProvider } from "../context/PreferencesContext";
+import { PreferencesProvider, useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
 import { apiFetch } from "../lib/api";
+
+function ThemedStack() {
+  const { colors } = useAppPreferences();
+  return (
+    <Stack
+      screenListeners={{
+        blur: blurFocusedWebElement,
+      }}
+      screenOptions={{
+        headerShown: false,
+        animation: "slide_from_right",
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Screen name="carregando" />
+      <Stack.Screen name="(tabs)" />
+    </Stack>
+  );
+}
 
 function blurFocusedWebElement() {
   if (Platform.OS === "web" && typeof document !== "undefined") {
@@ -158,21 +178,7 @@ export default function RootLayout() {
         userId={sessionData?.user?.id}
         initialPreferences={sessionData?.preferences}
       >
-        <Stack
-          screenListeners={{
-            blur: blurFocusedWebElement,
-          }}
-          screenOptions={{
-            headerShown: false,
-            animation: "slide_from_right",
-            // Opcional: define uma cor de fundo padrão para evitar flashes brancos durante a transição de tela
-            contentStyle: { backgroundColor: "transparent" },
-          }}
-        >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="carregando" />
-          <Stack.Screen name="(tabs)" />
-        </Stack>
+        <ThemedStack />
       </PreferencesProvider>
     </SessionContext.Provider>
   );

@@ -7,9 +7,13 @@ import adminRoutes from '../modules/admin/routes.js';
 import messageRoutes from '../modules/messages/routes.js';
 import companyRoutes from '../modules/companies/routes.js';
 
+import { feedbackRouter, adminFeedbackRouter } from '../modules/feedback/routes.js';
+
 export const routes = Router();
 
 routes.use('/auth', authRoutes);
+routes.use('/feedback', feedbackRouter);
+routes.use('/admin/feedbacks', adminFeedbackRouter);
 routes.use('/users', userRoutes);
 routes.use('/candidates', candidateRoutes);
 routes.use('/recruiters', recruiterRoutes);

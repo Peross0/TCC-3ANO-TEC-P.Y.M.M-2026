@@ -136,7 +136,10 @@ export default function LoginScreen() {
         body: JSON.stringify({ email: normalizedEmail, password }),
       });
       await saveSession(data.token, data.user);
-      router.replace(data.user.user_type === 'CANDIDATE' ? '/candidato' : '/home');
+      router.replace(
+        data.user.user_type === 'ADMIN' ? '/gerenciar-feedbacks'
+          : data.user.user_type === 'CANDIDATE' ? '/candidato' : '/home',
+      );
     } catch (error) {
       const message = error instanceof TypeError
         ? 'Não foi possível conectar ao servidor. Inicie o backend na porta 3000.'

@@ -1,10 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
 import { ColorVisionPalettes, Colors } from '../constants/theme';
-import { apiFetch } from '../lib/api';
+import { apiFetch, getStoredTheme, saveStoredTheme } from '../lib/api';
 
 const DEFAULT_PREFERENCES = {
-  theme: 'system',
+  theme: 'dark',
   large_text: false,
   high_contrast: false,
   reduce_motion: false,
@@ -13,8 +12,8 @@ const DEFAULT_PREFERENCES = {
 
 const PreferencesContext = createContext({
   preferences: DEFAULT_PREFERENCES,
-  colors: Colors.light,
-  isDark: false,
+  colors: Colors.dark,
+  isDark: true,
   loading: false,
   saving: false,
   syncError: '',
@@ -23,20 +22,32 @@ const PreferencesContext = createContext({
 });
 
 export function PreferencesProvider({ userId, initialPreferences, children }) {
-  const systemColorScheme = useColorScheme();
   const [savedPreferences, setSavedPreferences] = useState({
     userId,
     value: { ...DEFAULT_PREFERENCES, ...initialPreferences },
   });
+  const [localTheme, setLocalTheme] = useState('dark');
   const preferences = useMemo(() => {
+    if (!userId) return { ...DEFAULT_PREFERENCES, theme: localTheme };
     if (savedPreferences.userId === userId) return savedPreferences.value;
     return initialPreferences
       ? { ...DEFAULT_PREFERENCES, ...initialPreferences }
       : DEFAULT_PREFERENCES;
-  }, [savedPreferences, userId, initialPreferences]);
+  }, [savedPreferences, userId, initialPreferences, localTheme]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncError, setSyncError] = useState('');
+
+  useEffect(() => {
+    getStoredTheme().then(setLocalTheme).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    const theme = preferences.theme === 'light' ? 'light' : 'dark';
+    Promise.resolve().then(() => setLocalTheme(theme));
+    saveStoredTheme(theme).catch(() => {});
+  }, [userId, preferences.theme]);
 
   const refreshPreferences = useCallback(async () => {
     if (!userId) {
@@ -90,9 +101,8 @@ export function PreferencesProvider({ userId, initialPreferences, children }) {
     }
   }, [userId]);
 
-  const activeTheme = preferences.theme === 'system'
-    ? systemColorScheme || 'light'
-    : preferences.theme;
+  // O tema claro só é usado quando o usuário o escolhe; qualquer outro valor mantém o escuro.
+  const activeTheme = preferences.theme === 'light' ? 'light' : 'dark';
   const isDark = activeTheme === 'dark';
   const baseColors = activeTheme === 'dark' ? Colors.dark : Colors.light;
   const colors = useMemo(() => {

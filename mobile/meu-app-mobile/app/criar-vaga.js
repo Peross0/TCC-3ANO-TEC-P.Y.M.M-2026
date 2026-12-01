@@ -319,8 +319,11 @@ export default function CreateVacancyScreen() {
               {isEditing ? "Editar vaga" : "Criar vaga"}
             </Text>
             <Text style={styles.subtitle}>
-              Os dados serão publicados para candidatos.
+              {isEditing
+                ? "Atualize as informações da oportunidade."
+                : "Preencha os dados e publique para os candidatos."}
             </Text>
+            <Text style={styles.requiredHint}>* Campos obrigatórios</Text>
           </View>
         </View>
         <ScrollView
@@ -328,6 +331,21 @@ export default function CreateVacancyScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {Object.keys(errors).length ? (
+            <View style={styles.summaryError}>
+              <Feather name="alert-circle" size={18} color={colors.error} />
+              <Text style={styles.summaryErrorText}>
+                Revise os campos destacados antes de continuar.
+              </Text>
+            </View>
+          ) : null}
+          <Section
+            icon="briefcase"
+            title="Sobre a empresa"
+            description="Como sua empresa será apresentada aos candidatos."
+            styles={styles}
+            colors={colors}
+          >
           <Field
             label="Empresa *"
             value={form.company_name}
@@ -351,6 +369,14 @@ export default function CreateVacancyScreen() {
               colors={colors}
             />
           ) : null}
+          </Section>
+          <Section
+            icon="file-text"
+            title="Dados da vaga"
+            description="Cargo, área e atividades da oportunidade."
+            styles={styles}
+            colors={colors}
+          >
           <Field
             label="Título da vaga *"
             value={form.job_title}
@@ -381,6 +407,14 @@ export default function CreateVacancyScreen() {
             styles={styles}
             colors={colors}
           />
+          </Section>
+          <Section
+            icon="check-square"
+            title="Requisitos e benefícios"
+            description="O que você espera do candidato e o que oferece."
+            styles={styles}
+            colors={colors}
+          >
           <Field
             label="Requisitos *"
             value={form.requirements}
@@ -403,6 +437,14 @@ export default function CreateVacancyScreen() {
             styles={styles}
             colors={colors}
           />
+          </Section>
+          <Section
+            icon="map-pin"
+            title="Local e contratação"
+            description="Onde o trabalho acontece e como será a contratação."
+            styles={styles}
+            colors={colors}
+          >
           <Field
             label="Cidade e estado"
             value={form.location}
@@ -449,6 +491,14 @@ export default function CreateVacancyScreen() {
             styles={styles}
             colors={colors}
           />
+          </Section>
+          <Section
+            icon="dollar-sign"
+            title="Remuneração"
+            description="Opcional. Informe a faixa salarial mensal."
+            styles={styles}
+            colors={colors}
+          >
           <View style={styles.field}>
             <Text style={styles.label}>Faixa salarial mensal (R$)</Text>
             <View style={styles.salaryRow}>
@@ -459,7 +509,7 @@ export default function CreateVacancyScreen() {
                     update("salary_min", value.replace(/[^\d.,]/g, ""))
                   }
                   placeholder="Mínimo"
-                  placeholderTextColor={colors.muted}
+                  placeholderTextColor={colors.placeholder || colors.muted}
                   keyboardType="decimal-pad"
                   style={[
                     styles.input,
@@ -480,7 +530,7 @@ export default function CreateVacancyScreen() {
                     update("salary_max", value.replace(/[^\d.,]/g, ""))
                   }
                   placeholder="Máximo"
-                  placeholderTextColor={colors.muted}
+                  placeholderTextColor={colors.placeholder || colors.muted}
                   keyboardType="decimal-pad"
                   style={[
                     styles.input,
@@ -495,8 +545,12 @@ export default function CreateVacancyScreen() {
               </View>
             </View>
           </View>
+          </Section>
           {publishError ? (
-            <Text style={styles.publishError}>{publishError}</Text>
+            <View style={styles.publishError}>
+              <Feather name="alert-triangle" size={17} color={colors.error} />
+              <Text style={styles.publishErrorText}>{publishError}</Text>
+            </View>
           ) : null}
           <TouchableOpacity
             style={[styles.submitButton, saving && styles.disabled]}
@@ -516,7 +570,11 @@ export default function CreateVacancyScreen() {
             {saving ? (
               <ActivityIndicator size="small" color={colors.buttonText} />
             ) : (
-              <Feather name="send" size={17} color={colors.buttonText} />
+              <Feather
+                name={isEditing ? "check" : "send"}
+                size={17}
+                color={colors.buttonText}
+              />
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -525,21 +583,58 @@ export default function CreateVacancyScreen() {
   );
 }
 
+function Label({ text, styles }) {
+  const required = text.endsWith(" *");
+  return (
+    <Text style={styles.label}>
+      {required ? text.slice(0, -2) : text}
+      {required ? <Text style={styles.required}> *</Text> : null}
+    </Text>
+  );
+}
+
+function Section({ icon, title, description, children, styles, colors }) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <View style={styles.cardIcon}>
+          <Feather name={icon} size={18} color={colors.tint} />
+        </View>
+        <View style={styles.cardHeaderCopy}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          <Text style={styles.cardDescription}>{description}</Text>
+        </View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function Field({ label, styles, colors, multiline, error, ...inputProps }) {
+  const [focused, setFocused] = useState(false);
+  const length = String(inputProps.value || "").length;
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Label text={label} styles={styles} />
       <TextInput
         {...inputProps}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : "center"}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.placeholder || colors.muted}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         style={[
           styles.input,
           multiline && styles.textArea,
+          focused && styles.inputFocused,
           error && styles.inputError,
         ]}
       />
+      {multiline && inputProps.maxLength ? (
+        <Text style={styles.counter}>
+          {length}/{inputProps.maxLength}
+        </Text>
+      ) : null}
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
@@ -548,7 +643,7 @@ function Field({ label, styles, colors, multiline, error, ...inputProps }) {
 function ChoiceGroup({ label, field, form, update, error, styles, colors }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Label text={label} styles={styles} />
       <View style={styles.choices}>
         {CHOICES[field].map(([value, title]) => {
           const selected = form[field] === value;
@@ -560,6 +655,9 @@ function ChoiceGroup({ label, field, form, update, error, styles, colors }) {
               accessibilityRole="radio"
               accessibilityState={{ selected }}
             >
+              {selected ? (
+                <Feather name="check" size={13} color={colors.tint} />
+              ) : null}
               <Text
                 style={[
                   styles.choiceText,
@@ -630,27 +728,89 @@ function makeStyles(colors, largeText) {
       marginBottom: 7,
     },
     input: {
-      minHeight: 46,
+      minHeight: 48,
       width: "100%",
       borderWidth: 1,
       borderColor: colors.line,
-      borderRadius: 11,
-      paddingHorizontal: 12,
+      borderRadius: 12,
+      paddingHorizontal: 14,
       paddingVertical: 10,
       color: colors.text,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       fontSize: 14 * scale,
     },
-    textArea: { minHeight: 96, paddingTop: 12 },
+    inputFocused: { borderColor: colors.tint, backgroundColor: colors.surface },
+    required: { color: colors.error },
+    counter: {
+      color: colors.muted,
+      fontSize: 11 * scale,
+      textAlign: "right",
+      marginTop: 4,
+    },
+    requiredHint: { color: colors.muted, fontSize: 11 * scale, marginTop: 3 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: 16,
+      marginBottom: 14,
+      shadowColor: "#1E1D25",
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 2,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16,
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    cardIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primaryWash,
+    },
+    cardHeaderCopy: { flex: 1 },
+    cardTitle: { color: colors.text, fontSize: 16 * scale, fontWeight: "800" },
+    cardDescription: {
+      color: colors.muted,
+      fontSize: 12 * scale,
+      lineHeight: 17 * scale,
+      marginTop: 2,
+    },
+    summaryError: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 12,
+      marginBottom: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.errorBorder,
+      backgroundColor: colors.errorWash,
+    },
+    summaryErrorText: { flex: 1, color: colors.error, fontSize: 13 * scale },
+    textArea: { minHeight: 104, paddingTop: 12 },
     choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     choice: {
       maxWidth: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
       borderWidth: 1,
       borderColor: colors.line,
-      backgroundColor: colors.surface,
-      borderRadius: 18,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
+      backgroundColor: colors.background,
+      borderRadius: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
     },
     choiceSelected: {
       borderColor: colors.tint,
@@ -661,30 +821,43 @@ function makeStyles(colors, largeText) {
       fontSize: 12 * scale,
       fontWeight: "600",
     },
-    choiceTextSelected: { color: colors.tint },
+    choiceTextSelected: { color: colors.tint, fontWeight: "700" },
     salaryRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     salaryInput: { flex: 1, minWidth: 0 },
     inputError: { borderColor: colors.error },
     errorText: { color: colors.error, fontSize: 12 * scale, marginTop: 5 },
     publishError: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.errorBorder,
+      backgroundColor: colors.errorWash,
+      marginBottom: 4,
+    },
+    publishErrorText: {
+      flex: 1,
       color: colors.error,
       fontSize: 13 * scale,
       lineHeight: 18 * scale,
-      padding: 11,
-      borderRadius: 9,
-      backgroundColor: colors.errorWash,
-      marginTop: 10,
     },
     rangeText: { color: colors.muted, fontSize: 12 * scale },
     submitButton: {
-      minHeight: 50,
+      minHeight: 52,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 9,
       marginTop: 12,
-      borderRadius: 12,
+      borderRadius: 14,
       backgroundColor: colors.tint,
+      shadowColor: colors.tint,
+      shadowOpacity: 0.3,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
     },
     submitText: {
       color: colors.buttonText,

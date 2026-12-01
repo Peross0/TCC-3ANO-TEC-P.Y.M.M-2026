@@ -184,7 +184,7 @@ export async function getUsers() {
 }
 
 const DEFAULT_PREFERENCES = {
-  theme: 'system',
+  theme: 'dark',
   large_text: false,
   high_contrast: false,
   reduce_motion: false,
@@ -198,7 +198,7 @@ const DEFAULT_PREFERENCES = {
 function normalizePreferences(row) {
   if (!row) return DEFAULT_PREFERENCES;
   return {
-    theme: row.theme,
+    theme: row.theme === 'light' ? 'light' : 'dark',
     large_text: Boolean(row.large_text),
     high_contrast: Boolean(row.high_contrast),
     reduce_motion: Boolean(row.reduce_motion),

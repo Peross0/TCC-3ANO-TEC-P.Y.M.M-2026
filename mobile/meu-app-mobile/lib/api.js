@@ -58,6 +58,9 @@ async function deleteStoredValue(key) {
 export const getToken = () => readStoredValue(TOKEN_KEY);
 export const saveToken = (token) => writeStoredValue(TOKEN_KEY, token);
 export const clearToken = () => deleteStoredValue(TOKEN_KEY);
+const THEME_KEY = 'conecta_facil_theme';
+export const getStoredTheme = async () => ((await readStoredValue(THEME_KEY)) === 'light' ? 'light' : 'dark');
+export const saveStoredTheme = (theme) => writeStoredValue(THEME_KEY, theme === 'light' ? 'light' : 'dark');
 export const hasSeenOnboarding = async () => (await readStoredValue(ONBOARDING_KEY)) === 'true';
 export const markOnboardingSeen = () => writeStoredValue(ONBOARDING_KEY, 'true');
 

@@ -24,6 +24,16 @@ const envSchema = z.object({
   MAX_AVATAR_MB: z.coerce.number().int().positive().default(2),
   DOCUMENT_UPLOAD_DIR: z.string().default('./uploads/documents').transform(toBackendPath),
   MAX_DOCUMENT_MB: z.coerce.number().int().positive().default(25),
+
+  // E-mail (notificacao de feedback ao administrador)
+  ADMIN_NOTIFICATION_EMAIL: z.string().email().optional().or(z.literal('').transform(() => undefined)),
+  SMTP_HOST: z.string().optional().transform((v) => v || undefined),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional().transform((v) => v || undefined),
+  SMTP_PASS: z.string().optional().transform((v) => v || undefined),
+  MAIL_FROM: z.string().optional().transform((v) => v || undefined),
+  ADMIN_PANEL_URL: z.string().optional().transform((v) => v || undefined),
 }).superRefine((values, ctx) => {
   if (values.NODE_ENV === 'production' && values.JWT_SECRET === DEVELOPMENT_JWT_SECRET) {
     ctx.addIssue({

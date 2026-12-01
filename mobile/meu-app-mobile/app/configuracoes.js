@@ -180,6 +180,21 @@ export default function ConfiguracoesScreen() {
           </View>
 
           <Text style={styles.sectionTitle}>Personalização e suporte</Text>
+          <TouchableOpacity
+            style={styles.menuCard}
+            onPress={() => router.push(user?.user_type === 'ADMIN' ? '/admin-feedbacks' : '/feedback')}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+          >
+            <View style={styles.iconBox}><Feather name="message-square" size={19} color={colors.tint} /></View>
+            <View style={styles.itemCopy}>
+              <Text style={styles.itemTitle}>{user?.user_type === 'ADMIN' ? 'Gerenciar feedbacks' : 'Enviar feedback'}</Text>
+              <Text style={styles.itemSubtitle}>
+                {user?.user_type === 'ADMIN' ? 'Veja e responda os feedbacks recebidos' : 'Sugestões, críticas, elogios ou problemas'}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={21} color={colors.muted} />
+          </TouchableOpacity>
           {settingsItems.map((item) => (
             <TouchableOpacity
               key={item.id}

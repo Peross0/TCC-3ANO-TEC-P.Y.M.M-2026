@@ -163,14 +163,13 @@ export default function ConfigurationSectionScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {sectionId === 'tema' && (
             <>
-              {['system', 'light', 'dark'].map((theme) => {
-                const labels = { system: 'Seguir o sistema', light: 'Claro', dark: 'Escuro' };
+              {['dark', 'light'].map((theme) => {
+                const labels = { light: 'Claro', dark: 'Escuro' };
                 const descriptions = {
-                  system: 'Usa a aparência configurada no seu aparelho.',
                   light: 'Fundo claro e leitura confortável durante o dia.',
                   dark: 'Fundo escuro para ambientes com pouca luz.',
                 };
-                const selected = preferences.theme === theme;
+                const selected = (preferences.theme === 'light' ? 'light' : 'dark') === theme;
                 return (
                   <TouchableOpacity
                     key={theme}

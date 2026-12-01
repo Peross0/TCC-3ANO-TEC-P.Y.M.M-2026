@@ -13,6 +13,7 @@
     "seed": "knex seed:run --knexfile knexfile.js",
     "seed:make": "knex seed:make --knexfile knexfile.js",
     "test:smoke": "node scripts/smoke-test.js",
+    "test:feedback": "node scripts/feedback-test.js",
     "test:migration:company-profile": "node scripts/company-profile-migration-test.js"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "jsonwebtoken": "9.0.3",
     "knex": "3.3.0",
     "multer": "2.4.0",
+    "nodemailer": "^10.6.2",
     "zod": "^4.6.5"
   },
   "engines": {

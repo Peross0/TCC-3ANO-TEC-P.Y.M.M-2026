@@ -1,14 +1,16 @@
 import { Feather } from "@expo/vector-icons";
 import { Redirect, useFocusEffect } from "expo-router";
-import { useCallback, useContext, useRef, useState } from "react";
+import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     FlatList,
     Image,
+    Linking,
     Modal,
     ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
@@ -17,6 +19,12 @@ import { useAppPreferences } from "../../context/PreferencesContext";
 import { SessionContext } from "../../context/SessionContext";
 import { apiFetch, getAssetUrl } from "../../lib/api";
 import { formatBrasiliaDateTime } from "../../lib/dateTime";
+
+const normalizarTexto = (valor) =>
+  String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 export default function EmpresasScreen() {
   const { colors, preferences } = useAppPreferences();
@@ -27,24 +35,30 @@ export default function EmpresasScreen() {
   const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState("");
   const [empresaSelecionada, setEmpresaSelecionada] = useState(null);
+  const [busca, setBusca] = useState("");
   const hasLoadedCompanies = useRef(false);
+  const currentUserId = sessionData?.user?.id;
 
   const carregarEmpresas = useCallback(async () => {
     setErro("");
     if (hasLoadedCompanies.current) setAtualizando(true);
     else setCarregando(true);
     try {
-      const dados = await apiFetch("/candidates/companies");
+      const dados = await apiFetch("/companies");
       setEmpresas(
-        (dados.companies || []).map((company) => ({
-          id: company.id,
-          nome: company.company_name || "Empresa",
-          descricao: company.company_description || "",
-          segmento: company.company_sector || "",
-          endereco: company.location || "Localização não informada",
-          logoUri: getAssetUrl(company.company_logo_url),
-          applications: company.applications || [],
-        })),
+        (dados.companies || [])
+          .filter((company) => company.id !== currentUserId)
+          .map((company) => ({
+            id: company.id,
+            nome: company.company_name || "Empresa",
+            descricao: company.company_description || "",
+            segmento: company.company_sector || "",
+            endereco: company.company_location || "Localização não informada",
+            email: company.email || "",
+            telefone: company.phone || "",
+            logoUri: getAssetUrl(company.company_logo_url),
+            applications: company.applications || [],
+          })),
       );
     } catch (error) {
       setErro(error.message || "Não foi possível conectar ao servidor.");
@@ -53,48 +67,76 @@ export default function EmpresasScreen() {
       setCarregando(false);
       setAtualizando(false);
     }
-  }, []);
+  }, [currentUserId]);
 
   useFocusEffect(
     useCallback(() => {
-      if (sessionData?.user?.user_type !== "CANDIDATE") return undefined;
+      if (!currentUserId) return undefined;
       carregarEmpresas();
       return undefined;
-    }, [carregarEmpresas, sessionData?.user?.user_type]),
+    }, [carregarEmpresas, currentUserId]),
   );
 
   const abrirEmpresa = (empresa) => {
     setEmpresaSelecionada(empresa);
   };
 
-  const isCandidate = sessionData?.user?.user_type === "CANDIDATE";
+  const abrirContato = (url) => {
+    Linking.openURL(url).catch(() => {});
+  };
 
-  if (!isCandidate) return <Redirect href={sessionData?.user ? "/(tabs)/home" : "/"} />;
+  const termoBusca = normalizarTexto(busca.trim());
+  const empresasFiltradas = useMemo(
+    () =>
+      termoBusca
+        ? empresas.filter((empresa) =>
+            normalizarTexto(
+              [empresa.nome, empresa.descricao, empresa.segmento, empresa.endereco].join(" "),
+            ).includes(termoBusca),
+          )
+        : empresas,
+    [empresas, termoBusca],
+  );
+
+  if (!sessionData?.user) return <Redirect href="/" />;
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Empresas</Text>
         <Text style={styles.subtitle}>
-          Empresas das oportunidades pelas quais você demonstrou interesse
+          Conheça as empresas cadastradas no Conecta Fácil
         </Text>
-      </View>
-      {!isCandidate ? (
-        <View style={styles.center}>
-          <Feather name="briefcase" size={38} color={colors.line} />
-          <Text style={styles.emptyTitle}>Área de candidatos</Text>
-          <Text style={styles.emptyText}>
-            As empresas aparecem aqui depois que você demonstra interesse em uma
-            oportunidade.
-          </Text>
+        <View style={styles.searchBar}>
+          <Feather name="search" size={18} color={colors.muted} />
+          <TextInput
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar empresa, segmento ou local..."
+            placeholderTextColor={colors.placeholder || colors.muted}
+            style={styles.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Buscar empresas"
+          />
+          {busca ? (
+            <TouchableOpacity
+              onPress={() => setBusca("")}
+              accessibilityLabel="Limpar busca"
+            >
+              <Feather name="x" size={18} color={colors.muted} />
+            </TouchableOpacity>
+          ) : null}
         </View>
-      ) : carregando ? (
+      </View>
+      {carregando ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.tint} />
         </View>
       ) : (
         <FlatList
-          data={empresas}
+          data={empresasFiltradas}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
@@ -134,6 +176,11 @@ export default function EmpresasScreen() {
               </View>
               <View style={styles.companyInfo}>
                 <Text style={styles.companyName}>{item.nome}</Text>
+                {item.descricao ? (
+                  <Text style={styles.companyDescription} numberOfLines={2}>
+                    {item.descricao}
+                  </Text>
+                ) : null}
                 <Text style={styles.companyAddress}>{item.endereco}</Text>
                 <Text style={styles.companyAction}>Ver empresa</Text>
               </View>
@@ -145,11 +192,14 @@ export default function EmpresasScreen() {
               <View style={styles.center}>
                 <Feather name="briefcase" size={42} color={colors.line} />
                 <Text style={styles.emptyTitle}>
-                  Nenhuma empresa de interesse ainda
+                  {busca.trim()
+                    ? "Nenhuma empresa encontrada"
+                    : "Nenhuma empresa cadastrada ainda"}
                 </Text>
                 <Text style={styles.emptyText}>
-                  Ao tocar em “Tenho interesse” em uma oportunidade, a empresa e
-                  os dados da candidatura aparecerão aqui.
+                  {busca.trim()
+                    ? "Tente buscar por outro nome, segmento ou local."
+                    : "As empresas aparecerão aqui assim que forem cadastradas."}
                 </Text>
               </View>
             ) : null
@@ -212,9 +262,35 @@ export default function EmpresasScreen() {
                   {empresaSelecionada?.endereco}
                 </Text>
               </View>
-              <Text style={styles.detailSectionTitle}>
-                Oportunidades de interesse
-              </Text>
+              {empresaSelecionada?.email ? (
+                <TouchableOpacity
+                  style={styles.detailContact}
+                  onPress={() => abrirContato(`mailto:${empresaSelecionada.email}`)}
+                  accessibilityRole="link"
+                >
+                  <Feather name="mail" size={16} color={colors.primaryDark} />
+                  <Text style={styles.detailLocationText}>
+                    {empresaSelecionada.email}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              {empresaSelecionada?.telefone ? (
+                <TouchableOpacity
+                  style={styles.detailContact}
+                  onPress={() => abrirContato(`tel:${empresaSelecionada.telefone}`)}
+                  accessibilityRole="link"
+                >
+                  <Feather name="phone" size={16} color={colors.primaryDark} />
+                  <Text style={styles.detailLocationText}>
+                    {empresaSelecionada.telefone}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              {empresaSelecionada?.applications?.length ? (
+                <Text style={styles.detailSectionTitle}>
+                  Oportunidades de interesse
+                </Text>
+              ) : null}
               {(empresaSelecionada?.applications || []).map((application) => (
                 <View
                   key={String(application.id)}
@@ -267,16 +343,46 @@ function makeStyles(colors, largeText) {
     },
     title: { color: colors.text, fontSize: 27 * scale, fontWeight: "800" },
     subtitle: { color: colors.muted, fontSize: 14 * scale, marginTop: 5 },
+    searchBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 46,
+      marginTop: 14,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.background,
+    },
+    searchInput: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 10,
+      color: colors.text,
+      fontSize: 14 * scale,
+    },
     list: { padding: 16, paddingBottom: 30 },
     companyCard: {
       flexDirection: "row",
       alignItems: "center",
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: 15,
+      borderRadius: 18,
+      padding: 16,
       marginBottom: 12,
       borderWidth: 1,
       borderColor: colors.line,
+      shadowColor: "#1E1D25",
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 2,
+    },
+    companyDescription: {
+      color: colors.muted,
+      fontSize: 13 * scale,
+      lineHeight: 18 * scale,
+      marginTop: 4,
     },
     companyIcon: {
       width: 48,
@@ -400,6 +506,12 @@ function makeStyles(colors, largeText) {
       paddingTop: 14,
       borderTopWidth: 1,
       borderTopColor: colors.line,
+    },
+    detailContact: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 12,
     },
     detailLocationText: { flex: 1, color: colors.muted, fontSize: 13 * scale },
     applicationCard: {

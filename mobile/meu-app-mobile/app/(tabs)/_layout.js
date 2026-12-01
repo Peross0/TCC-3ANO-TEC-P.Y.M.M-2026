@@ -76,8 +76,7 @@ export default function TabLayout() {
         name="index2"
         options={{
           title: "Empresas",
-          href: sessionData.user.user_type === "CANDIDATE" ? undefined : null,
-          tabBarAccessibilityLabel: "Empresas de interesse",
+          tabBarAccessibilityLabel: "Empresas cadastradas",
           tabBarIcon: ({ color }) => (
             <MaterialIcons name="business" size={26} color={color} />
           ),
