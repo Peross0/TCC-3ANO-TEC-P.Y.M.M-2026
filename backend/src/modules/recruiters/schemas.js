@@ -14,6 +14,7 @@ export const updateCompanySchema = z.object({
     company_description: z.string().trim().max(1000).optional(),
     company_sector: z.string().max(100),
     location: z.string().max(255),
+    phone: z.string().trim().max(20).nullable().optional(),
   }),
 });
 

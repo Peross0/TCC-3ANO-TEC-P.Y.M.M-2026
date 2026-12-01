@@ -64,7 +64,7 @@ export async function getProfile(userId) {
       user.company_name = company.company_name;
       user.company_description = company.company_description;
       user.company_sector = company.company_sector;
-      user.location = company.location;
+      user.company_location = company.location;
     }
   }
 
@@ -193,16 +193,28 @@ export async function updateCompany(userId, data) {
   const updatedAt = new Date().toISOString();
 
   const updatedVacancies = await knex.transaction(async (trx) => {
-    await trx("users")
+    const userUpdates = {
+      company_name: data.company_name,
+      company_sector: data.company_sector.trim() || null,
+      company_location: data.location.trim() || null,
+      updated_at: updatedAt,
+    };
+    if (data.company_description !== undefined) {
+      userUpdates.company_description = data.company_description.trim() || null;
+    }
+    if (data.phone !== undefined) {
+      userUpdates.phone = data.phone?.trim() || null;
+    }
+    const updatedUsers = await trx("users")
       .where({ id: userId, user_type: "RECRUITER" })
       .whereNull("deleted_at")
-      .update({
-        company_name: data.company_name,
-        company_description: data.company_description?.trim() || null,
-        company_sector: data.company_sector.trim() || null,
-        company_location: data.location.trim() || null,
-        updated_at: updatedAt,
-      });
+      .update(userUpdates);
+
+    if (!updatedUsers) {
+      const error = new Error("Perfil de recrutador não encontrado");
+      error.statusCode = 404;
+      throw error;
+    }
 
     const vacancies = await trx("vacancies")
       .where({ user_id: userId })
@@ -231,6 +243,7 @@ export async function updateCompany(userId, data) {
   return {
     message: "Dados da empresa atualizados com sucesso.",
     updated_vacancies: Number(updatedVacancies),
+    ...(await getProfile(userId)),
   };
 }
 

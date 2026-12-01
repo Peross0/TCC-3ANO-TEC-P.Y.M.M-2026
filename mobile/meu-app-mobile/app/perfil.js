@@ -162,6 +162,7 @@ export default function PerfilScreen() {
       setIsUploadingCompanyLogo(true);
       const result = await apiFetch("/recruiters/company/logo", { method: "POST", body: formData });
       const logoUrl = result.company_logo_url;
+      if (!logoUrl) throw new Error("O servidor não retornou o logo da empresa.");
       setCompanyLogoUri(getAssetUrl(logoUrl));
       setSessionData((current) => ({
         ...current,
@@ -177,6 +178,7 @@ export default function PerfilScreen() {
   };
 
   const saveCompanyProfile = async () => {
+    if (isSavingCompany || isSaving) return;
     if (companyName.trim().length < 2) {
       Alert.alert("Nome da empresa obrigatório", "Informe o nome da empresa.");
       return;
@@ -190,14 +192,11 @@ export default function PerfilScreen() {
           company_description: companyDescription.trim(),
           company_sector: companySector.trim(),
           location: companyLocation.trim(),
+          phone: telefone.trim() || null,
         }),
       });
-      const nextCompany = {
-        company_name: companyName.trim(),
-        company_description: companyDescription.trim() || null,
-        company_sector: companySector.trim() || null,
-        company_location: companyLocation.trim() || null,
-      };
+      if (!result.recruiter) throw new Error("O servidor não retornou o perfil atualizado.");
+      const nextCompany = result.recruiter;
       setSessionData((current) => ({
         ...current,
         user: { ...current.user, ...nextCompany },
@@ -385,6 +384,7 @@ export default function PerfilScreen() {
   };
 
   const handleSave = async () => {
+    if (isSaving || isSavingCompany) return;
     if (!nome.trim() || nome.trim().length < 2) {
       Alert.alert(
         "Nome obrigatório",
@@ -532,16 +532,18 @@ export default function PerfilScreen() {
                   editable={false}
                 />
               ) : null}
-              <Field
-                colors={colors}
-                styles={styles}
-                label="Telefone"
-                value={telefone}
-                onChangeText={setTelefone}
-                placeholder="(00) 00000-0000"
-                keyboardType="phone-pad"
-                editable={!isSaving}
-              />
+              {!isRecruiter ? (
+                <Field
+                  colors={colors}
+                  styles={styles}
+                  label="Telefone"
+                  value={telefone}
+                  onChangeText={setTelefone}
+                  placeholder="(00) 00000-0000"
+                  keyboardType="phone-pad"
+                  editable={!isSaving}
+                />
+              ) : null}
               {isCandidate ? (
                 <Field
                   colors={colors}
@@ -558,7 +560,7 @@ export default function PerfilScreen() {
             {isRecruiter ? (
               <View style={styles.formCard}>
                 <Text style={styles.sectionTitle}>Perfil empresarial</Text>
-                <Text style={styles.documentHint}>Os dados ficam vinculados à sua conta e são refletidos nas vagas existentes.</Text>
+                <Text style={styles.documentHint}>O perfil, o e-mail da conta e o telefone de contato são visíveis para candidatos e outras empresas. Nome, descrição, segmento e localização também são refletidos nas vagas existentes.</Text>
                 <View style={styles.companyLogoRow}>
                   <View style={styles.companyLogoPreview}>
                     {companyLogoUri ? <Image source={{ uri: companyLogoUri }} style={styles.companyLogoImage} /> : <Feather name="briefcase" size={24} color={colors.tint} />}
@@ -571,8 +573,10 @@ export default function PerfilScreen() {
                 <Field colors={colors} styles={styles} label="Nome da empresa" value={companyName} onChangeText={setCompanyName} placeholder="Nome da empresa" editable={!isSavingCompany} />
                 <Field colors={colors} styles={styles} label="Segmento" value={companySector} onChangeText={setCompanySector} placeholder="Ex.: Tecnologia" editable={!isSavingCompany} />
                 <Field colors={colors} styles={styles} label="Localização" value={companyLocation} onChangeText={setCompanyLocation} placeholder="Cidade ou região" editable={!isSavingCompany} />
-                <Field colors={colors} styles={styles} label="Descrição" value={companyDescription} onChangeText={setCompanyDescription} placeholder="Apresente brevemente a empresa" multiline editable={!isSavingCompany} />
-                <TouchableOpacity style={[styles.saveButton, isSavingCompany && styles.disabledButton]} onPress={saveCompanyProfile} disabled={isSavingCompany} accessibilityRole="button">
+                <Field colors={colors} styles={styles} label="Descrição" value={companyDescription} onChangeText={setCompanyDescription} placeholder="Apresente brevemente a empresa" multiline maxLength={1000} editable={!isSavingCompany} />
+                <Field colors={colors} styles={styles} label="E-mail de contato (conta)" value={profile?.email || user?.email || ""} editable={false} />
+                <Field colors={colors} styles={styles} label="Telefone de contato" value={telefone} onChangeText={setTelefone} placeholder="(00) 00000-0000" keyboardType="phone-pad" maxLength={20} editable={!isSavingCompany && !isSaving} />
+                <TouchableOpacity style={[styles.saveButton, (isSavingCompany || isSaving) && styles.disabledButton]} onPress={saveCompanyProfile} disabled={isSavingCompany || isSaving} accessibilityRole="button">
                   {isSavingCompany ? <ActivityIndicator color={colors.buttonText} /> : <Feather name="save" size={16} color={colors.buttonText} />}
                   <Text style={styles.saveButtonText}>{isSavingCompany ? "Salvando…" : "Salvar perfil empresarial"}</Text>
                 </TouchableOpacity>
@@ -699,7 +703,7 @@ export default function PerfilScreen() {
             <TouchableOpacity
               style={[styles.saveButton, isSaving && styles.disabledButton]}
               onPress={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isSavingCompany}
               accessibilityRole="button"
             >
               {isSaving ? (
@@ -734,6 +738,7 @@ function Field({ colors, styles, label, ...inputProps }) {
         {...inputProps}
         style={[
           styles.input,
+          inputProps.multiline && styles.multilineInput,
           inputProps.editable === false && styles.readOnlyInput,
         ]}
         placeholderTextColor={colors.muted}
@@ -829,6 +834,7 @@ function makeStyles(colors, largeText) {
       paddingVertical: 10,
     },
     readOnlyInput: { color: colors.muted, opacity: 0.85 },
+    multilineInput: { minHeight: 100, textAlignVertical: "top" },
     documentHeading: {
       alignItems: "center",
       flexDirection: "row",
