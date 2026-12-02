@@ -48,7 +48,11 @@ export default function CandidateProfileModal({ candidateId, visible, onClose })
       .then((response) => {
         if (!active) return;
         setAvatarFailed(false);
-        setResult({ key: requestKey, candidate: response.candidate, documents: response.documents });
+        setResult({ 
+          key: requestKey, 
+          candidate: response.candidate, 
+          documents: Array.isArray(response.documents) ? response.documents : [] 
+        });
       })
       .catch((err) => {
         if (active) {
@@ -160,7 +164,12 @@ export default function CandidateProfileModal({ candidateId, visible, onClose })
             ) : null}
 
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Currículo e Documentos</Text>
+              <View style={styles.documentHeading}>
+                <Text style={styles.sectionTitle}>Currículo e Documentos</Text>
+                <TouchableOpacity onPress={load} disabled={loading} style={styles.reloadButton}>
+                  <Feather name="refresh-cw" size={16} color={colors.tint} />
+                </TouchableOpacity>
+              </View>
               {documents.length ? (
                 documents.map((document) => (
                   <View key={document.id} style={styles.documentItem}>
@@ -199,7 +208,7 @@ export default function CandidateProfileModal({ candidateId, visible, onClose })
                 ))
               ) : (
                 <Text style={styles.muted}>
-                  Nenhum documento disponibilizado pelo candidato.
+                  O candidato não compartilhou documentos. Ele pode compartilhar seu currículo durante o processo de candidatura.
                 </Text>
               )}
             </View>
@@ -268,6 +277,8 @@ function makeStyles(colors, largeText) {
     },
     documentActionLabel: { color: colors.tint, fontSize: 10 * scale },
     muted: { color: colors.muted, fontSize: 13 * scale, textAlign: "center" },
+    documentHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    reloadButton: { padding: 8 },
     retryButton: {
       paddingHorizontal: 16,
       paddingVertical: 10,

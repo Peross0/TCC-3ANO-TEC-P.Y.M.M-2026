@@ -1,6 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Redirect, Tabs } from "expo-router";
-import { useContext } from "react";
+import { Redirect, Tabs, useRouter } from "expo-router";
+import { useContext, useEffect } from "react";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppPreferences } from "../../context/PreferencesContext";
@@ -17,6 +17,15 @@ export default function TabLayout() {
   const { sessionData } = useContext(SessionContext);
   const insets = useSafeAreaInsets();
   const isRecruiter = sessionData?.user?.user_type === "RECRUITER";
+  const router = useRouter();
+
+  // Monitora mudanças em sessionData para fazer logout
+  useEffect(() => {
+    if (!sessionData?.user) {
+      console.log('🚀 Detectado logout - redirecionando...');
+      router.replace('/');
+    }
+  }, [sessionData?.user, router]);
 
   if (!sessionData?.user) return <Redirect href="/" />;
 
@@ -65,8 +74,6 @@ export default function TabLayout() {
         options={{
           title: "Gerenciar vagas",
           href: isRecruiter ? undefined : null,
-          tabBarShowLabel: isRecruiter,
-          tabBarLabelStyle: { fontSize: 9, fontWeight: "700" },
           tabBarAccessibilityLabel: "Gerenciar vagas da empresa",
           tabBarIcon: ({ color }) => (
             <MaterialIcons name="work-outline" size={25} color={color} />

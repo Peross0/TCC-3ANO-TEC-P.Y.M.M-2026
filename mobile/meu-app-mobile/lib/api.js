@@ -58,17 +58,26 @@ async function deleteStoredValue(key) {
 export const getToken = () => readStoredValue(TOKEN_KEY);
 export const saveToken = (token) => writeStoredValue(TOKEN_KEY, token);
 export const clearToken = async () => {
-  // Registro de logout no backend (melhor esforço: não impede a saída local).
   try {
     const token = await getToken();
     if (token) {
       await fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'X-Client-Platform': 'mobile' },
+      }).catch(() => {
+        // Se logout falhar no servidor, continua localmente
       });
     }
-  } catch {}
-  await deleteStoredValue(TOKEN_KEY);
+  } catch (error) {
+    // Log de erro mas continua com limpeza local
+    console.error('Erro ao fazer logout no servidor:', error);
+  }
+  
+  try {
+    await deleteStoredValue(TOKEN_KEY);
+  } catch (error) {
+    console.error('Erro ao limpar token local:', error);
+  }
 };
 const THEME_KEY = 'conecta_facil_theme';
 export const getStoredTheme = async () => ((await readStoredValue(THEME_KEY)) === 'light' ? 'light' : 'dark');

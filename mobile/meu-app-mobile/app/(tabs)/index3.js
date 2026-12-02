@@ -16,7 +16,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SessionContext } from '../../context/SessionContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
-import { apiFetch, clearToken, getAssetUrl } from '../../lib/api';
+import { apiFetch, getAssetUrl } from '../../lib/api';
 import AnimatedScreen from '../../components/layout/AnimatedScreen';
 
 const accountType = {
@@ -69,21 +69,6 @@ export default function AccountScreen() {
     }
   };
 
-  const signOut = () => {
-    Alert.alert('Sair da conta?', 'Sua sessão será encerrada neste dispositivo.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          await clearToken();
-          setSessionData(null);
-          router.replace('/');
-        },
-      },
-    ]);
-  };
-
   return (
     <AnimatedScreen>
       <SafeAreaView style={styles.container}>
@@ -132,13 +117,6 @@ export default function AccountScreen() {
                   icon="edit-2"
                   title="Editar perfil"
                   onPress={() => router.push('/perfil')}
-                />
-                <ActionButton
-                  styles={styles}
-                  colors={colors}
-                  icon="log-out"
-                  title="Sair da conta"
-                  onPress={signOut}
                 />
               </>
             ) : (
@@ -214,20 +192,21 @@ function DetailRow({ styles, colors, icon, value }) {
   );
 }
 
-function ActionButton({ styles, colors, icon, title, subtitle, onPress, secondary = false }) {
+function ActionButton({ styles, colors, icon, title, subtitle, onPress, secondary = false, disabled = false }) {
   return (
     <TouchableOpacity
-      style={secondary ? styles.secondaryButton : styles.primaryButton}
-      onPress={onPress}
-      activeOpacity={0.75}
+      style={[secondary ? styles.secondaryButton : styles.primaryButton, disabled && styles.disabledButton]}
+      onPress={disabled ? null : onPress}
+      activeOpacity={disabled ? 1 : 0.75}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
     >
-      <View style={styles.settingIcon}><Feather name={icon} size={19} color={colors.tint} /></View>
+      <View style={styles.settingIcon}><Feather name={icon} size={19} color={disabled ? colors.muted : colors.tint} /></View>
       <View style={styles.settingCopy}>
-        <Text style={styles.actionTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.settingSubtitle}>{subtitle}</Text> : null}
+        <Text style={[styles.actionTitle, disabled && styles.disabledText]}>{title}</Text>
+        {subtitle ? <Text style={[styles.settingSubtitle, disabled && styles.disabledText]}>{subtitle}</Text> : null}
       </View>
-      <Feather name="chevron-right" size={21} color={colors.muted} />
+      <Feather name="chevron-right" size={21} color={disabled ? colors.muted : colors.muted} />
     </TouchableOpacity>
   );
 }
@@ -299,6 +278,8 @@ function makeStyles(colors, largeText) {
       padding: 13,
     },
     actionTitle: { color: colors.text, flex: 1, fontSize: 14 * scale, fontWeight: '700' },
+    disabledButton: { opacity: 0.6 },
+    disabledText: { color: colors.muted },
     settingIcon: { alignItems: 'center', backgroundColor: colors.primaryWash, borderRadius: 13, height: 40, justifyContent: 'center', width: 40 },
     settingCopy: { flex: 1 },
     settingSubtitle: { color: colors.muted, fontSize: 11 * scale, lineHeight: 16 * scale, marginTop: 4 },
