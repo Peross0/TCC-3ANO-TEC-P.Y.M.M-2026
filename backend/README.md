@@ -18,7 +18,11 @@ O envio de e-mails não está disponível.
 
 ## Documentos do perfil
 
-Os endpoints autenticados `GET/POST /api/users/me/documents` e `GET/DELETE /api/users/me/documents/:documentId` permitem listar, anexar, baixar e excluir arquivos de qualquer formato. O envio usa o campo multipart `document`; o limite padrão é 25 MB por arquivo (`MAX_DOCUMENT_MB`). Os arquivos ficam fora do diretório público em `DOCUMENT_UPLOAD_DIR` (padrão `./uploads/documents`); em produção, monte esse caminho em armazenamento persistente e faça backup conforme a política do serviço.
+Os endpoints autenticados `GET/POST /api/users/me/documents` e `GET/PUT/DELETE /api/users/me/documents/:documentId` permitem listar, anexar, baixar, substituir e excluir arquivos. Novos envios aceitam PDF, DOC, DOCX, ODT, TXT (UTF-8), JPG e PNG, com extensão e assinatura compatíveis; arquivos antigos continuam acessíveis. O envio usa o campo multipart `document`; o limite padrão é 25 MB por arquivo (`MAX_DOCUMENT_MB`). O conteúdo fica em `DOCUMENT_UPLOAD_DIR` (padrão `./uploads/documents`), fora do diretório público, e os metadados no SQLite. Em produção, monte ambos os caminhos em armazenamento persistente e faça backup consistente do banco e dos arquivos. Uma substituição bem-sucedida torna o novo arquivo privado até o candidato autorizar novamente o compartilhamento.
+
+Todos os documentos, inclusive os já existentes na migração, são privados por padrão. O candidato pode autorizar ou revogar o compartilhamento individual pelo perfil. `PATCH /api/users/me/documents/:documentId` recebe `{"shared_with_recruiters": true}` ou `false`, e só altera documentos do próprio candidato. `GET /api/recruiters/candidates/:id` lista apenas documentos compartilhados e `GET /api/recruiters/candidates/:id/documents/:documentId` retorna o arquivo somente para recrutadores com candidatura real em vaga própria não removida. A revogação bloqueia novos acessos, mas não apaga cópias já baixadas. O diretório de documentos não pode estar dentro do diretório público `UPLOAD_DIR`.
+
+O perfil de candidato atualmente armazena nome, contato, foto e curso principal; não há campos persistidos para descrição, habilidades ou experiências. Eles não são inventados na visualização.
 
 ## Cadastro
 
@@ -35,9 +39,14 @@ A recuperação sem sessão está disponível somente fora de produção (`NODE_
 ```powershell
 npm run test:smoke
 npm run test:migration:company-profile
+npm run test:message-profile
+node scripts/document-sharing-migration-test.js
+node scripts/cross-platform-persistence-test.js
 ```
 
 O teste de migration cria e remove uma base SQLite temporária; não usa o banco de desenvolvimento.
+O teste de perfil de mensagens exige um servidor ativo e limpa as contas criadas pela própria execução; execute-o contra uma base de testes isolada, configurando `API_URL` e `DATABASE_PATH`.
+O teste de integração web/mobile inicia seu próprio servidor e banco temporários, testa o reinício e remove os arquivos de teste ao terminar.
 
 ## Rotas principais
 
@@ -60,5 +69,6 @@ Após executar `npm run seed`, use:
 - Candidato: `candidate@test.com` / `Senha123!`
 
 As mensagens só podem ser trocadas entre o candidato e o recrutador de uma candidatura existente.
+`GET /api/messages` identifica a sessão autenticada em `viewer`; cada mensagem informa `sender_id`, `sender_name` e `sender_type`. O servidor determina o remetente pelo token, nunca pelo corpo da requisição.
 
 O banco de desenvolvimento fica em `data/conectafacil.db`, criado pelas migrations. O codigo antigo foi mantido em `legacy` apenas como referencia.

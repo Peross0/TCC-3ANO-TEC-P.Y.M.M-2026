@@ -44,6 +44,7 @@ export const upload = createImageUpload('avatar');
 export const uploadCompanyLogo = createImageUpload('company');
 
 export const uploadDocument = multer({
+  defParamCharset: 'utf8',
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, env.DOCUMENT_UPLOAD_DIR),
     filename: (_req, _file, cb) => cb(null, randomUUID()),

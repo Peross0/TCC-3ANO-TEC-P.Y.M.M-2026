@@ -25,3 +25,5 @@ npx expo start
 As telas continuam dentro de `app/` para preservar as rotas automáticas do Expo Router.
 
 Em Configurações > Acessibilidade, é possível selecionar paletas para protanopia, deuteranopia ou tritanopia. A opção é aplicada às cores de destaque do app e sincronizada com a conta.
+
+Web e mobile devem apontar `EXPO_PUBLIC_API_URL` para a mesma API, terminada em `/api`; em dispositivos físicos, o endereço precisa ser acessível pela rede do dispositivo. Em produção use HTTPS e configure a URL antes do build. O banco SQLite e `DOCUMENT_UPLOAD_DIR` do backend precisam estar em volumes persistentes, não apenas no sistema de arquivos temporário de um contêiner.

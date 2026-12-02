@@ -12,6 +12,7 @@ data/
 
 # Uploads
 uploads/avatars/
+uploads/documents/
 
 # Logs
 *.log

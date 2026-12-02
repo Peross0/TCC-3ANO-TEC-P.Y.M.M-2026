@@ -33,7 +33,7 @@ export function getDocumentFormat(document) {
 // `path` é o endpoint do arquivo, ex.: /users/me/documents/3
 export async function openDocumentFile({ path, document, action }) {
   let previewWindow = null;
-  if (Platform.OS === "web" && action === "view") {
+  if (Platform.OS === "web" && action === "view" && PREVIEW_TYPES.includes(document.mime_type)) {
     previewWindow = globalThis.open("", "_blank");
     if (previewWindow) previewWindow.opener = null;
   }
@@ -54,12 +54,16 @@ export async function openDocumentFile({ path, document, action }) {
         PREVIEW_TYPES.includes(document.mime_type) &&
         previewWindow
       ) {
-        previewWindow.location.replace(objectUrl);
         previewWindow.addEventListener(
-          "beforeunload",
-          () => URL.revokeObjectURL(objectUrl),
+          "load",
+          () => previewWindow.addEventListener(
+            "beforeunload",
+            () => URL.revokeObjectURL(objectUrl),
+            { once: true },
+          ),
           { once: true },
         );
+        previewWindow.location.replace(objectUrl);
       } else {
         previewWindow?.close();
         const link = globalThis.document.createElement("a");
@@ -94,6 +98,7 @@ export async function openDocumentFile({ path, document, action }) {
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (result.status < 200 || result.status >= 300) {
+      await FileSystem.deleteAsync(result.uri, { idempotent: true });
       throw new Error(
         "Não foi possível baixar o documento. Entre novamente e tente de novo.",
       );

@@ -1,9 +1,11 @@
 import { Feather } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -14,6 +16,7 @@ import {
 } from 'react-native';
 
 import { apiFetch, clearSession, getSession, saveSession } from '../lib/api';
+import { openDocumentFile } from '../lib/documentFiles';
 import { colors } from '../lib/theme';
 import { useHydratedWidth } from '../lib/useHydratedWidth';
 
@@ -74,6 +77,8 @@ export default function CandidatePortal() {
   const [workModelFilter, setWorkModelFilter] = useState('ALL');
   const [contractFilter, setContractFilter] = useState('ALL');
   const [applications, setApplications] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [documentBusy, setDocumentBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [profileForm, setProfileForm] = useState({ full_name: '', phone: '', course: '' });
   const [loading, setLoading] = useState(true);
@@ -91,10 +96,11 @@ export default function CandidatePortal() {
         router.replace('/login');
         return;
       }
-      const [profileData, vacancyData, applicationData] = await Promise.all([
+      const [profileData, vacancyData, applicationData, documentData] = await Promise.all([
         apiFetch('/candidates/profile'),
         apiFetch('/candidates/vacancies?limit=50'),
         apiFetch('/candidates/applications'),
+        apiFetch('/users/me/documents'),
       ]);
       const candidate = profileData.candidate;
       setUser(session.user);
@@ -109,6 +115,7 @@ export default function CandidatePortal() {
       setVacancyPage(Number(vacancyData.pagination?.page || 1));
       setVacancyPages(Number(vacancyData.pagination?.totalPages || 1));
       setApplications(applicationData.applications || []);
+      setDocuments(documentData.documents || []);
     } catch (loadError) {
       if (loadError.status === 401 || loadError.status === 403) {
         await clearSession();
@@ -195,6 +202,65 @@ export default function CandidatePortal() {
       setError(saveError.message || 'Não foi possível salvar seu perfil.');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const uploadDocument = async (replacing = null) => {
+    if (documentBusy) return;
+    setDocumentBusy(true);
+    setError('');
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      const form = new FormData();
+      if (Platform.OS === 'web') {
+        if (!asset.file) throw new Error('Não foi possível ler o arquivo selecionado.');
+        form.append('document', asset.file, asset.name);
+      } else {
+        form.append('document', { uri: asset.uri, name: asset.name, type: asset.mimeType || 'application/octet-stream' });
+      }
+      const response = await apiFetch(replacing ? `/users/me/documents/${replacing.id}` : '/users/me/documents', {
+        method: replacing ? 'PUT' : 'POST', body: form,
+      });
+      setDocuments((current) => replacing
+        ? current.map((item) => item.id === replacing.id ? response.document : item)
+        : [response.document, ...current]);
+      setNotice('Documento salvo como privado. Compartilhe-o para que recrutadores das suas candidaturas possam acessá-lo.');
+    } catch (err) {
+      setError(err.message || 'Não foi possível anexar o documento.');
+    } finally {
+      setDocumentBusy(false);
+    }
+  };
+
+  const openDocument = async (document, action) => {
+    if (documentBusy) return;
+    setDocumentBusy(true);
+    setError('');
+    try {
+      await openDocumentFile(`/users/me/documents/${document.id}`, document, action);
+    } catch (err) {
+      setError(err.message || 'Não foi possível abrir o documento.');
+    } finally {
+      setDocumentBusy(false);
+    }
+  };
+
+  const toggleSharing = async (document) => {
+    if (documentBusy) return;
+    setDocumentBusy(true);
+    setError('');
+    try {
+      const response = await apiFetch(`/users/me/documents/${document.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ shared_with_recruiters: !document.shared_with_recruiters }),
+      });
+      setDocuments((current) => current.map((item) => item.id === document.id ? response.document : item));
+    } catch (err) {
+      setError(err.message || 'Não foi possível alterar o compartilhamento.');
+    } finally {
+      setDocumentBusy(false);
     }
   };
 
@@ -287,6 +353,24 @@ export default function CandidatePortal() {
       <TextInput style={styles.input} value={profileForm.course} onChangeText={(value) => setProfileForm((current) => ({ ...current, course: value }))} placeholder="Curso ou área de formação" placeholderTextColor={colors.textMuted} />
       <Text style={styles.profileNote}>O perfil atual permite editar nome, telefone e formação principal. Cursos múltiplos e experiências ainda não têm campos próprios no banco.</Text>
       <Action label={savingProfile ? 'Salvando…' : 'Salvar perfil'} icon="save" onPress={saveProfile} disabled={savingProfile} />
+      <Text style={styles.sectionTitle}>Currículo e Documentos</Text>
+      <Text style={styles.profileNote}>PDF, DOC, DOCX, ODT, TXT, JPG e PNG. Os arquivos são privados até você compartilhá-los com recrutadores das suas candidaturas. Ao substituir um arquivo, compartilhe-o novamente.</Text>
+      <Action label={documentBusy ? 'Aguarde…' : 'Anexar documento'} icon="upload" onPress={() => uploadDocument()} disabled={documentBusy} secondary />
+      {documents.length ? documents.map((document) => (
+        <View key={document.id} style={styles.documentRow}>
+          <Text style={styles.documentName}>{document.name}</Text>
+          <Text style={styles.profileNote}>Enviado em {new Date(document.created_at).toLocaleDateString('pt-BR')}</Text>
+          <Action label="Visualizar" icon="eye" onPress={() => openDocument(document, 'view')} disabled={documentBusy} secondary />
+          <Action label="Baixar" icon="download" onPress={() => openDocument(document, 'download')} disabled={documentBusy} secondary />
+          <Action label="Substituir arquivo" icon="refresh-cw" onPress={() => uploadDocument(document)} disabled={documentBusy} secondary />
+          <Action
+            label={document.shared_with_recruiters ? 'Compartilhado · Tornar privado' : 'Privado · Compartilhar'}
+            onPress={() => toggleSharing(document)}
+            disabled={documentBusy}
+            secondary
+          />
+        </View>
+      )) : <Text style={styles.profileNote}>Nenhum documento anexado.</Text>}
     </View>
   );
 
@@ -417,6 +501,8 @@ function FilterRow({ label, value, onChange, options }) {
 }
 
 const styles = StyleSheet.create({
+  documentRow: { paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  documentName: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
   safeArea: { flex: 1, backgroundColor: colors.background },
   page: { flex: 1, minWidth: 0, backgroundColor: colors.background },
   header: { minHeight: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 18, paddingHorizontal: 28, borderBottomWidth: 1, borderBottomColor: colors.border },

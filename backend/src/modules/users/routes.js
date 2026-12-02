@@ -18,6 +18,8 @@ router.post('/me/avatar', upload.single('avatar'), userController.uploadAvatar);
 router.get('/me/documents', userController.listDocuments);
 router.post('/me/documents', uploadDocument.single('document'), userController.uploadDocument);
 router.get('/me/documents/:documentId', validate(userSchemas.documentIdSchema), userController.downloadDocument);
+router.put('/me/documents/:documentId', validate(userSchemas.documentIdSchema), uploadDocument.single('document'), userController.replaceDocument);
+router.patch('/me/documents/:documentId', requireRole('CANDIDATE'), validate(userSchemas.documentSharingSchema), userController.updateDocumentSharing);
 router.delete('/me/documents/:documentId', validate(userSchemas.documentIdSchema), userController.deleteDocument);
 
 export default router;

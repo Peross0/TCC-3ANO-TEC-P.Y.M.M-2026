@@ -1,6 +1,6 @@
 import { getKnex } from '../../config/database.js';
 
-export async function listMessages(userId) {
+export async function listMessages(userId, userType) {
   const knex = getKnex();
 
   const conversations = await knex('interests')
@@ -30,6 +30,7 @@ export async function listMessages(userId) {
     .join('vacancies', 'interests.vacancy_id', 'vacancies.id')
     .join('users as candidates', 'interests.user_id', 'candidates.id')
     .join('users as recruiters', 'vacancies.user_id', 'recruiters.id')
+    .join('users as sender', 'messages.sender_id', 'sender.id')
     .whereNull('vacancies.deleted_at')
     .whereNot('interests.origin', 'DEMO')
     .where((query) => query
@@ -39,6 +40,8 @@ export async function listMessages(userId) {
       'messages.id',
       'messages.application_id',
       'messages.sender_id',
+      'sender.full_name as sender_name',
+      'sender.user_type as sender_type',
       'messages.body',
       'messages.created_at',
       'interests.user_id as candidate_id',
@@ -50,7 +53,7 @@ export async function listMessages(userId) {
     .orderBy('messages.created_at', 'asc')
     .orderBy('messages.id', 'asc');
 
-  return { conversations, messages };
+  return { viewer: { id: userId, user_type: userType }, conversations, messages };
 }
 
 export async function createMessage(userId, data) {
@@ -58,6 +61,7 @@ export async function createMessage(userId, data) {
   const application = await knex('interests')
     .join('vacancies', 'interests.vacancy_id', 'vacancies.id')
     .where('interests.id', data.application_id)
+    .whereNot('interests.origin', 'DEMO')
     .whereNull('vacancies.deleted_at')
     .select(
       'interests.id',
@@ -85,8 +89,11 @@ export async function createMessage(userId, data) {
   });
 
   const message = await knex('messages')
-    .where({ id })
-    .first('id', 'application_id', 'sender_id', 'body', 'created_at');
+    .join('users as sender', 'messages.sender_id', 'sender.id')
+    .where('messages.id', id)
+    .first('messages.id', 'messages.application_id', 'messages.sender_id',
+      'messages.body', 'messages.created_at', 'sender.full_name as sender_name',
+      'sender.user_type as sender_type');
 
   return { message };
 }

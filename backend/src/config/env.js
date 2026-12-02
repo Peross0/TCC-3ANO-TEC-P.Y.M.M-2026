@@ -42,6 +42,14 @@ const envSchema = z.object({
       message: 'JWT_SECRET deve ser configurado explicitamente em produção',
     });
   }
+  const documentRelativePath = path.relative(values.UPLOAD_DIR, values.DOCUMENT_UPLOAD_DIR);
+  if (!documentRelativePath || (!documentRelativePath.startsWith(`..${path.sep}`) && documentRelativePath !== '..' && !path.isAbsolute(documentRelativePath))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['DOCUMENT_UPLOAD_DIR'],
+      message: 'DOCUMENT_UPLOAD_DIR deve ficar fora do diretório público UPLOAD_DIR',
+    });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);

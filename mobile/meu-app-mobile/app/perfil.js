@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
-import { useContext, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useContext, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -48,6 +48,9 @@ export default function PerfilScreen() {
   const [documentsError, setDocumentsError] = useState("");
   const [documentActionId, setDocumentActionId] = useState(null);
   const [documents, setDocuments] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [profileReload, setProfileReload] = useState(0);
   const [avatarUri, setAvatarUri] = useState(
     getAssetUrl(profile?.avatar_url || user?.avatar_url),
   );
@@ -57,6 +60,43 @@ export default function PerfilScreen() {
   const loadingDocuments = Boolean(
     user?.id && documentsLoadedForUser !== user.id,
   );
+
+  useFocusEffect(useCallback(() => {
+    if (!user?.id || !["CANDIDATE", "RECRUITER"].includes(user.user_type)) {
+      setProfileLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setProfileLoading(true);
+    setProfileError("");
+    const path = user.user_type === "CANDIDATE" ? "/candidates/profile" : "/recruiters/profile";
+    apiFetch(path).then((result) => {
+      if (!active) return;
+      const currentProfile = result.candidate || result.recruiter;
+      if (!currentProfile || String(currentProfile.id) !== String(user.id)) {
+        throw new Error("O perfil recebido não corresponde à sessão atual.");
+      }
+      setNome(currentProfile.full_name || "");
+      setTelefone(currentProfile.phone || "");
+      setCurso(currentProfile.course || "");
+      setCompanyName(currentProfile.company_name || "");
+      setCompanyDescription(currentProfile.company_description || "");
+      setCompanySector(currentProfile.company_sector || "");
+      setCompanyLocation(currentProfile.company_location || "");
+      setAvatarUri(getAssetUrl(currentProfile.avatar_url));
+      setCompanyLogoUri(getAssetUrl(currentProfile.company_logo_url));
+      setSessionData((current) => current && String(current.user?.id) === String(user.id)
+        ? { ...current, profile: currentProfile, user: { ...current.user, full_name: currentProfile.full_name, avatar_url: currentProfile.avatar_url } }
+        : current);
+    }).catch((error) => {
+      if (active) setProfileError(error.message || "Não foi possível carregar o perfil.");
+    }).finally(() => {
+      if (active) setProfileLoading(false);
+    });
+    return () => { active = false; };
+  // profileReload explicitly retries the focused request after an error.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.user_type, setSessionData, profileReload]));
 
   useEffect(() => {
     let active = true;
@@ -209,7 +249,7 @@ export default function PerfilScreen() {
     }
   };
 
-  const handlePickDocument = async () => {
+  const handlePickDocument = async (replacing = null) => {
     if (isUploadingDocument) return;
 
     try {
@@ -222,7 +262,8 @@ export default function PerfilScreen() {
 
       const fileAsset = result.assets[0];
       const formData = new FormData();
-      if (Platform.OS === "web" && fileAsset.file) {
+      if (Platform.OS === "web") {
+        if (!fileAsset.file) throw new Error("Não foi possível ler o arquivo selecionado.");
         formData.append(
           "document",
           fileAsset.file,
@@ -237,13 +278,15 @@ export default function PerfilScreen() {
       }
 
       setIsUploadingDocument(true);
-      const response = await apiFetch("/users/me/documents", {
-        method: "POST",
+      const response = await apiFetch(replacing ? `/users/me/documents/${replacing.id}` : "/users/me/documents", {
+        method: replacing ? "PUT" : "POST",
         body: formData,
         timeoutMs: 120000,
       });
-      setDocuments((current) => [response.document, ...current]);
-      Alert.alert("Documento anexado", "O arquivo foi salvo no seu perfil.");
+      setDocuments((current) => replacing
+        ? current.map((item) => item.id === replacing.id ? response.document : item)
+        : [response.document, ...current]);
+      Alert.alert("Documento salvo", "O arquivo está privado. Compartilhe-o para que recrutadores das suas candidaturas possam acessá-lo.");
     } catch (error) {
       Alert.alert(
         "Não foi possível anexar o documento",
@@ -268,6 +311,24 @@ export default function PerfilScreen() {
         "Não foi possível abrir o documento",
         error.message || "Tente novamente.",
       );
+    } finally {
+      setDocumentActionId(null);
+    }
+  };
+
+  const toggleDocumentSharing = async (document) => {
+    if (documentActionId !== null) return;
+    setDocumentActionId(document.id);
+    try {
+      const response = await apiFetch(`/users/me/documents/${document.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ shared_with_recruiters: !document.shared_with_recruiters }),
+      });
+      setDocuments((current) => current.map((item) =>
+        item.id === document.id ? response.document : item,
+      ));
+    } catch (error) {
+      Alert.alert("Não foi possível alterar o compartilhamento", error.message || "Tente novamente.");
     } finally {
       setDocumentActionId(null);
     }
@@ -367,6 +428,24 @@ export default function PerfilScreen() {
       setIsSaving(false);
     }
   };
+
+  if (profileLoading || profileError) {
+    return (
+      <SafeAreaView style={styles.container}>
+        {profileLoading ? <ActivityIndicator color={colors.tint} /> : (
+          <View style={styles.documentError}>
+            <Text style={styles.documentEmpty}>{profileError}</Text>
+            <TouchableOpacity onPress={() => setProfileReload((value) => value + 1)} accessibilityRole="button">
+              <Text style={styles.documentRetryText}>Tentar novamente</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.back()} accessibilityRole="button">
+              <Text style={styles.documentRetryText}>Voltar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </SafeAreaView>
+    );
+  }
 
   return (
     <AnimatedScreen>
@@ -519,10 +598,12 @@ export default function PerfilScreen() {
                 <View style={styles.documentHeadingCopy}>
                   <Text style={styles.sectionTitle}>Documentos do perfil</Text>
                   <Text style={styles.documentHint}>
-                    Anexe arquivos de qualquer formato, respeitando o limite
+                    Anexe PDF, DOC, DOCX, ODT, TXT, JPG ou PNG, respeitando o limite
                     definido pelo servidor. PDFs e imagens podem ser
                     visualizados; outros formatos podem ser abertos em
-                    aplicativos compatíveis.
+                    aplicativos compatíveis. Arquivos são privados até você
+                    compartilhá-los com recrutadores das suas candidaturas.
+                    Ao substituir um arquivo, compartilhe-o novamente.
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -530,7 +611,7 @@ export default function PerfilScreen() {
                     styles.documentUploadButton,
                     isUploadingDocument && styles.disabledButton,
                   ]}
-                  onPress={handlePickDocument}
+                  onPress={() => handlePickDocument()}
                   disabled={isUploadingDocument}
                   accessibilityRole="button"
                   accessibilityLabel="Anexar documento"
@@ -576,8 +657,29 @@ export default function PerfilScreen() {
                             "pt-BR",
                           )}
                         </Text>
+                        {isCandidate ? (
+                          <TouchableOpacity
+                            onPress={() => toggleDocumentSharing(document)}
+                            disabled={documentActionId !== null}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${document.shared_with_recruiters ? "Parar de compartilhar" : "Compartilhar"} ${document.name}`}
+                          >
+                            <Text style={styles.documentRetryText}>
+                              {document.shared_with_recruiters ? "Compartilhado · Tornar privado" : "Privado · Compartilhar"}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                       <View style={styles.documentActions}>
+                        <TouchableOpacity
+                          onPress={() => handlePickDocument(document)}
+                          disabled={documentActionId !== null || isUploadingDocument}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Substituir ${document.name}`}
+                          style={styles.documentAction}
+                        >
+                          <Feather name="refresh-cw" size={17} color={colors.tint} />
+                        </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => openDocument(document, "view")}
                           disabled={documentActionId !== null}

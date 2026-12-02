@@ -32,6 +32,23 @@ export async function downloadDocument(req, res) {
   sendDocumentFile(res, document);
 }
 
+export async function replaceDocument(req, res) {
+  if (!req.file) {
+    const err = new Error('Selecione um arquivo não vazio para anexar.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const document = await userService.replaceDocument(req.user.id, req.validated.params.documentId, req.file);
+  res.json({ document });
+}
+
+export async function updateDocumentSharing(req, res) {
+  const document = await userService.updateDocumentSharing(
+    req.user.id, req.validated.params.documentId, req.validated.body.shared_with_recruiters,
+  );
+  res.json({ document });
+}
+
 // Cabeçalhos restritivos: o arquivo nunca é interpretado/executado pelo navegador
 export function sendDocumentFile(res, document) {
   res.set({
@@ -40,7 +57,7 @@ export function sendDocumentFile(res, document) {
     'Content-Type': 'application/octet-stream',
     'X-Content-Type-Options': 'nosniff',
   });
-  res.download(document.filePath, document.original_name);
+  res.download(document.filePath, document.original_name, { dotfiles: 'allow' });
 }
 
 export async function deleteDocument(req, res) {

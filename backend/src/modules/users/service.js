@@ -3,6 +3,7 @@ import { stat, unlink } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { getKnex } from '../../config/database.js';
 import { env } from '../../config/env.js';
+import { validateDocument } from './documentTypes.js';
 
 export async function updateAvatar(userId, avatarFilename) {
   const knex = getKnex();
@@ -64,51 +65,46 @@ function mapDocument(row) {
     mime_type: row.mime_type,
     size: row.size,
     created_at: row.created_at,
+    shared_with_recruiters: Boolean(row.shared_with_recruiters),
   };
 }
 
-export async function getDocuments(userId) {
-  const documents = await getKnex()('user_documents')
-    .where({ user_id: userId })
+export async function getDocuments(userId, { sharedOnly = false } = {}) {
+  const query = getKnex()('user_documents').where({ user_id: userId });
+  if (sharedOnly) query.where({ shared_with_recruiters: true });
+  const documents = await query
     .orderBy('created_at', 'desc')
-    .select('id', 'original_name', 'mime_type', 'size', 'created_at');
+    .select('id', 'original_name', 'mime_type', 'size', 'created_at', 'shared_with_recruiters');
   return documents.map(mapDocument);
 }
 
 export async function saveDocument(userId, file) {
-  if (file.size === 0) {
-    await unlink(file.path);
-    const err = new Error('Selecione um arquivo não vazio para anexar.');
-    err.statusCode = 400;
-    throw err;
-  }
-
   const knex = getKnex();
-  const user = await knex('users')
-    .where({ id: userId })
-    .whereNull('deleted_at')
-    .first('id');
-  if (!user) {
-    await unlink(file.path);
-    const err = new Error('Usuário não encontrado');
-    err.statusCode = 404;
-    throw err;
-  }
-
   try {
-    const [id] = await knex('user_documents').insert({
-      user_id: userId,
-      storage_filename: basename(file.filename),
-      original_name: sanitizeDocumentName(file.originalname),
-      mime_type: file.mimetype || 'application/octet-stream',
-      size: file.size,
-      created_at: new Date().toISOString(),
+    const mimeType = await validateDocument(file);
+    return await knex.transaction(async (trx) => {
+      const user = await trx('users')
+        .where({ id: userId })
+        .whereNull('deleted_at')
+        .first('id');
+      if (!user) {
+        const err = new Error('Usuário não encontrado');
+        err.statusCode = 404;
+        throw err;
+      }
+      const [id] = await trx('user_documents').insert({
+        user_id: userId,
+        storage_filename: basename(file.filename),
+        original_name: sanitizeDocumentName(file.originalname),
+        mime_type: mimeType,
+        size: file.size,
+        created_at: new Date().toISOString(),
+      });
+      const document = await trx('user_documents')
+        .where({ id, user_id: userId })
+        .first('id', 'original_name', 'mime_type', 'size', 'created_at', 'shared_with_recruiters');
+      return mapDocument(document);
     });
-
-    const document = await knex('user_documents')
-      .where({ id, user_id: userId })
-      .first('id', 'original_name', 'mime_type', 'size', 'created_at');
-    return mapDocument(document);
   } catch (error) {
     await unlink(file.path).catch((cleanupError) => {
       console.error('[DOCUMENT_UPLOAD_CLEANUP_FAILED] Não foi possível remover um upload incompleto.', cleanupError);
@@ -117,9 +113,70 @@ export async function saveDocument(userId, file) {
   }
 }
 
-export async function getDocumentFile(userId, documentId) {
-  const document = await getKnex()('user_documents')
+export async function replaceDocument(userId, documentId, file) {
+  const knex = getKnex();
+  let oldDocument;
+  try {
+    const mimeType = await validateDocument(file);
+    oldDocument = await knex('user_documents')
+      .where({ id: documentId, user_id: userId })
+      .first('storage_filename');
+    if (!oldDocument) {
+      const error = new Error('Documento não encontrado.');
+      error.statusCode = 404;
+      throw error;
+    }
+    const updated = await knex('user_documents')
+      .where({ id: documentId, user_id: userId, storage_filename: oldDocument.storage_filename })
+      .update({
+        storage_filename: basename(file.filename),
+        original_name: sanitizeDocumentName(file.originalname),
+        mime_type: mimeType,
+        size: file.size,
+        created_at: new Date().toISOString(),
+        shared_with_recruiters: false,
+      });
+    if (!updated) {
+      const error = new Error('O documento foi alterado. Atualize a página e tente novamente.');
+      error.statusCode = 409;
+      throw error;
+    }
+  } catch (error) {
+    await unlink(file.path).catch((cleanupError) => {
+      console.error('[DOCUMENT_UPLOAD_CLEANUP_FAILED]', cleanupError);
+    });
+    throw error;
+  }
+  try {
+    await unlink(documentFilePath(oldDocument.storage_filename));
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('[DOCUMENT_OLD_FILE_CLEANUP_FAILED]', error);
+  }
+  const row = await knex('user_documents').where({ id: documentId, user_id: userId })
+    .first('id', 'original_name', 'mime_type', 'size', 'created_at', 'shared_with_recruiters');
+  return mapDocument(row);
+}
+
+export async function updateDocumentSharing(userId, documentId, shared) {
+  const knex = getKnex();
+  const updated = await knex('user_documents')
     .where({ id: documentId, user_id: userId })
+    .update({ shared_with_recruiters: shared });
+  if (!updated) {
+    const err = new Error('Documento não encontrado.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const row = await knex('user_documents')
+    .where({ id: documentId, user_id: userId })
+    .first('id', 'original_name', 'mime_type', 'size', 'created_at', 'shared_with_recruiters');
+  return mapDocument(row);
+}
+
+export async function getDocumentFile(userId, documentId, { sharedOnly = false } = {}) {
+  const query = getKnex()('user_documents').where({ id: documentId, user_id: userId });
+  if (sharedOnly) query.where({ shared_with_recruiters: true });
+  const document = await query
     .first('id', 'storage_filename', 'original_name');
 
   if (!document) {

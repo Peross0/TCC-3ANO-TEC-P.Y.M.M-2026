@@ -1,14 +1,13 @@
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Skeleton } from '../components/ui/Primitives';
 import { API_URL, apiFetch, clearSession, getSession, saveSession } from '../lib/api';
+import { openDocumentFile } from '../lib/documentFiles';
 import { colors } from '../lib/theme';
 
 const PAGE_SIZE = 50;
@@ -347,61 +346,11 @@ export default function PerfilScreen() {
 
   const openDocument = async (item, action) => {
     if (documentActionId !== null) return;
-    let previewWindow = null;
-    if (Platform.OS === 'web' && action === 'view') {
-      previewWindow = globalThis.open('', '_blank');
-      if (previewWindow) previewWindow.opener = null;
-    }
-
     setDocumentActionId(item.id);
     setFeedback(null);
     try {
-      if (Platform.OS === 'web') {
-        const content = await apiFetch(`/users/me/documents/${item.id}`, { responseType: 'blob' });
-          const blob = new Blob([content], { type: item.mime_type || 'application/octet-stream' });
-          const canPreview = item.mime_type === 'application/pdf'
-            || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(item.mime_type);
-          if (action === 'view' && canPreview && previewWindow) {
-            const objectUrl = URL.createObjectURL(blob);
-            previewWindow.location.replace(objectUrl);
-            previewWindow.addEventListener('beforeunload', () => URL.revokeObjectURL(objectUrl), { once: true });
-        } else {
-          previewWindow?.close();
-          const objectUrl = URL.createObjectURL(blob);
-          const link = globalThis.document.createElement('a');
-          link.href = objectUrl;
-          link.download = item.name;
-          globalThis.document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-        }
-        return;
-      }
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('Não há um aplicativo disponível para abrir ou compartilhar este arquivo.');
-      }
-      const session = await getSession();
-      if (!session.token || !FileSystem.cacheDirectory) {
-        throw new Error('Não foi possível acessar a sessão ou o armazenamento temporário.');
-      }
-      const localName = item.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 180) || 'documento';
-      const localUri = `${FileSystem.cacheDirectory}document-${item.id}-${localName}`;
-      const result = await FileSystem.downloadAsync(
-        `${API_URL}/users/me/documents/${item.id}`,
-        localUri,
-        { headers: { Authorization: `Bearer ${session.token}` } },
-      );
-      if (result.status < 200 || result.status >= 300) {
-        throw new Error('Não foi possível baixar o documento. Entre novamente e tente de novo.');
-      }
-      await Sharing.shareAsync(result.uri, {
-        mimeType: item.mime_type || 'application/octet-stream',
-        dialogTitle: item.name,
-      });
+      await openDocumentFile(`/users/me/documents/${item.id}`, item, action);
     } catch (error) {
-      previewWindow?.close();
       setFeedback({
         type: 'error',
         message: error.message || 'Não foi possível abrir o documento.',
@@ -894,7 +843,7 @@ export default function PerfilScreen() {
                   ) : (
                     <Text style={styles.documentEmpty}>Nenhum documento anexado.</Text>
                   )}
-                  <Text style={styles.documentHint}>São aceitos todos os formatos. PDFs e imagens podem ser visualizados no navegador; os demais podem ser baixados para abrir em um aplicativo compatível.</Text>
+                  <Text style={styles.documentHint}>São aceitos PDF, DOC, DOCX, ODT, TXT, JPG e PNG. PDFs e imagens podem ser visualizados no navegador; os demais podem ser baixados para abrir em um aplicativo compatível.</Text>
                 </View>
 
                 <View style={styles.sectionCard}>

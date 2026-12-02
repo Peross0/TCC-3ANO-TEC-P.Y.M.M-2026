@@ -2,8 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
     useCallback,
-    useContext,
-    useEffect,
     useMemo,
     useRef,
     useState,
@@ -28,7 +26,6 @@ import MessageHeader from "../../components/messages/MessageHeader";
 import CandidateProfileModal from "../../components/messages/CandidateProfileModal";
 import MessageInput from "../../components/messages/MessageInput";
 import { useAppPreferences } from "../../context/PreferencesContext";
-import { SessionContext } from "../../context/SessionContext";
 import { apiFetch, getAssetUrl } from "../../lib/api";
 import { formatBrasiliaTime } from "../../lib/dateTime";
 
@@ -37,15 +34,12 @@ function formatTime(value) {
 }
 
 export default function MessagesScreen() {
-  const { sessionData } = useContext(SessionContext);
   const { colors, preferences, isDark } = useAppPreferences();
   const styles = makeStyles(colors, preferences.large_text);
   const router = useRouter();
   const { applicationId: requestedApplicationId } = useLocalSearchParams();
-  const [authenticatedUserId, setAuthenticatedUserId] = useState(
-    sessionData?.user?.id ?? null,
-  );
-  const currentUserId = sessionData?.user?.id ?? authenticatedUserId;
+  const [viewer, setViewer] = useState(null);
+  const currentUserId = viewer?.id;
   const [activeApplicationId, setActiveApplicationId] = useState(null);
   const [dismissedRequestedApplicationId, setDismissedRequestedApplicationId] =
     useState(null);
@@ -59,22 +53,7 @@ export default function MessagesScreen() {
   const isPollingMessages = useRef(false);
   const messagesListRef = useRef(null);
   const isNearLatestMessage = useRef(true);
-  const isRecruiter = sessionData?.user?.user_type === "RECRUITER";
-
-  useEffect(() => {
-    if (sessionData?.user?.id != null) return undefined;
-
-    let active = true;
-    apiFetch("/auth/me")
-      .then(({ user }) => {
-        if (active) setAuthenticatedUserId(user.id);
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, [sessionData?.user?.id]);
+  const isRecruiter = viewer?.user_type === "RECRUITER";
 
   const conversations = useMemo(() => {
     const grouped = new Map(
@@ -125,6 +104,10 @@ export default function MessagesScreen() {
       if (showLoading) setIsLoading(true);
       try {
         const response = await apiFetch("/messages");
+        if (response.viewer?.id == null || !response.viewer?.user_type) {
+          throw new Error("Não foi possível identificar a sessão das mensagens.");
+        }
+        setViewer(response.viewer);
         setConversationsData(response.conversations || []);
         setMessagesData(response.messages || []);
       } catch (error) {
@@ -263,6 +246,9 @@ export default function MessagesScreen() {
                       isUser ? styles.userBubble : styles.companyBubble,
                     ]}
                   >
+                    <Text style={[styles.senderLabel, isUser && styles.userMessageText]}>
+                      {isUser ? "Você" : item.sender_name} · {item.sender_type === "RECRUITER" ? "Recrutador" : "Candidato"}
+                    </Text>
                     <Text
                       style={[
                         styles.messageText,
@@ -304,11 +290,13 @@ export default function MessagesScreen() {
               <Text style={styles.sendingText}>Enviando mensagem...</Text>
             )}
           </KeyboardAvoidingView>
-          <CandidateProfileModal
-            visible={profileCandidateId != null}
-            candidateId={profileCandidateId}
-            onClose={() => setProfileCandidateId(null)}
-          />
+          {profileCandidateId != null ? (
+            <CandidateProfileModal
+              visible
+              candidateId={profileCandidateId}
+              onClose={() => setProfileCandidateId(null)}
+            />
+          ) : null}
         </SafeAreaView>
       </AnimatedScreen>
     );
@@ -501,6 +489,7 @@ function makeStyles(colors, largeText) {
       lineHeight: 18 * scale,
     },
     userMessageText: { color: colors.messageBubbleText },
+    senderLabel: { color: colors.muted, fontSize: 11 * scale, fontWeight: "700", marginBottom: 4 },
     messageTime: {
       fontSize: 10,
       color: colors.muted,

@@ -26,3 +26,8 @@ export const documentIdSchema = z.object({
     documentId: z.coerce.number().int().positive(),
   }),
 });
+
+export const documentSharingSchema = z.object({
+  params: z.object({ documentId: z.coerce.number().int().positive() }),
+  body: z.object({ shared_with_recruiters: z.boolean() }).strict(),
+});

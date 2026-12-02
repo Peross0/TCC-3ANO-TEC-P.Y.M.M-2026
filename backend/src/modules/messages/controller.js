@@ -1,7 +1,7 @@
 import * as messageService from './service.js';
 
 export async function listMessages(req, res) {
-  const result = await messageService.listMessages(req.user.id);
+  const result = await messageService.listMessages(req.user.id, req.user.type);
   res.json(result);
 }
 

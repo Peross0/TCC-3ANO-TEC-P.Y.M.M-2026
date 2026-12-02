@@ -737,8 +737,12 @@ async function assertRecruiterCanViewCandidate(userId, candidateId) {
 
   const application = await knex("interests")
     .join("vacancies", "interests.vacancy_id", "vacancies.id")
+    .join("users as candidate", "interests.user_id", "candidate.id")
     .where("vacancies.user_id", userId)
     .where("interests.user_id", candidateId)
+    .where("candidate.user_type", "CANDIDATE")
+    .whereNull("candidate.deleted_at")
+    .whereNot("interests.origin", "DEMO")
     .whereNull("vacancies.deleted_at")
     .first("interests.id");
 
@@ -764,8 +768,6 @@ export async function getCandidateProfile(userId, candidateId) {
       "phone",
       "course",
       "avatar_url",
-      "document_type",
-      "document_number",
       "created_at",
     );
 
@@ -775,12 +777,12 @@ export async function getCandidateProfile(userId, candidateId) {
     throw err;
   }
 
-  const documents = await getUserDocuments(candidateId);
+  const documents = await getUserDocuments(candidateId, { sharedOnly: true });
 
   return { candidate, documents };
 }
 
 export async function getCandidateDocumentFile(userId, candidateId, documentId) {
   await assertRecruiterCanViewCandidate(userId, candidateId);
-  return getUserDocumentFile(candidateId, documentId);
+  return getUserDocumentFile(candidateId, documentId, { sharedOnly: true });
 }

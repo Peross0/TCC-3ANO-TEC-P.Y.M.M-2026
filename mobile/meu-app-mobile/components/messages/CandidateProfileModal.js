@@ -192,13 +192,14 @@ export default function CandidateProfileModal({ candidateId, visible, onClose })
                         ) : (
                           <Feather name={icon} size={17} color={colors.tint} />
                         )}
+                        <Text style={styles.documentActionLabel}>{label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                 ))
               ) : (
                 <Text style={styles.muted}>
-                  Este candidato não anexou documentos.
+                  Nenhum documento disponibilizado pelo candidato.
                 </Text>
               )}
             </View>
@@ -255,16 +256,17 @@ function makeStyles(colors, largeText) {
     detailText: { flex: 1 },
     detailLabel: { color: colors.muted, fontSize: 11 * scale },
     detailValue: { color: colors.text, fontSize: 14 * scale },
-    documentItem: { flexDirection: "row", alignItems: "center", gap: 10 },
-    documentDetails: { flex: 1 },
+    documentItem: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+    documentDetails: { flex: 1, minWidth: 100 },
     documentName: { color: colors.text, fontSize: 14 * scale, fontWeight: "600" },
     documentMeta: { color: colors.muted, fontSize: 11 * scale },
     documentAction: {
-      width: 36,
-      height: 36,
+      minWidth: 50,
+      minHeight: 44,
       alignItems: "center",
       justifyContent: "center",
     },
+    documentActionLabel: { color: colors.tint, fontSize: 10 * scale },
     muted: { color: colors.muted, fontSize: 13 * scale, textAlign: "center" },
     retryButton: {
       paddingHorizontal: 16,

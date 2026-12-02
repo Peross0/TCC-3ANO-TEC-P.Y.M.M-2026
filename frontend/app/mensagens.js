@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -12,8 +13,9 @@ import {
   View,
 } from 'react-native';
 
+import CandidateProfileModal from '../components/CandidateProfileModal';
 import { Skeleton } from '../components/ui/Primitives';
-import { apiFetch, getSession } from '../lib/api';
+import { API_URL, apiFetch } from '../lib/api';
 import { colors } from '../lib/theme';
 import { useHydratedWidth } from '../lib/useHydratedWidth';
 
@@ -38,13 +40,15 @@ export default function MensagensScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
+  const [profileCandidateId, setProfileCandidateId] = useState(null);
 
   const loadMessages = useCallback(async () => {
     try {
-      const [session, response] = await Promise.all([getSession(), apiFetch('/messages')]);
+      const response = await apiFetch('/messages');
+      if (response.viewer?.id == null || !response.viewer?.user_type) throw new Error('Não foi possível identificar a sessão das mensagens.');
       const nextConversations = response.conversations || [];
-      setUserId(session.user?.id ?? null);
-      setUserType(session.user?.user_type ?? null);
+      setUserId(response.viewer.id);
+      setUserType(response.viewer.user_type);
       setConversationsData(nextConversations);
       setMessagesData(response.messages || []);
       setError('');
@@ -72,6 +76,8 @@ export default function MensagensScreen() {
       return [id, {
         id,
         applicationId: conversation.application_id,
+        candidateId: userType === 'RECRUITER' ? conversation.candidate_id : null,
+        avatar: userType === 'RECRUITER' ? conversation.candidate_avatar_url : null,
         candidate: userType === 'CANDIDATE'
           ? conversation.recruiter_name || conversation.company_name || 'Empresa'
           : conversation.candidate_name || 'Candidato',
@@ -192,12 +198,25 @@ export default function MensagensScreen() {
                         <Feather name="arrow-left" size={19} color={colors.ink} />
                       </Pressable>
                     ) : null}
-                    <View style={styles.chatAvatar}><Text style={styles.avatarText}>{activeChat.candidate.charAt(0).toUpperCase()}</Text></View>
-                    <View style={styles.chatHeadingCopy}>
-                      <Text style={styles.candidateName}>{activeChat.candidate}</Text>
-                      <Text style={styles.jobTitle}>{activeChat.jobTitle}</Text>
-                    </View>
+                    <Pressable
+                      style={styles.profileArea}
+                      disabled={activeChat.candidateId == null}
+                      onPress={() => setProfileCandidateId(activeChat.candidateId)}
+                      accessibilityRole={activeChat.candidateId != null ? 'button' : undefined}
+                      accessibilityLabel={activeChat.candidateId != null ? `Ver perfil de ${activeChat.candidate}` : undefined}
+                    >
+                      <View style={styles.chatAvatar}>
+                        {activeChat.avatar ? <Image style={styles.chatAvatarImage} source={{ uri: `${API_URL.replace(/\/api$/, '')}${activeChat.avatar.startsWith('/') ? activeChat.avatar : `/uploads/${activeChat.avatar}`}` }} /> : <Text style={styles.avatarText}>{activeChat.candidate.charAt(0).toUpperCase()}</Text>}
+                      </View>
+                      <View style={styles.chatHeadingCopy}>
+                        <Text style={styles.candidateName}>{activeChat.candidate}</Text>
+                        <Text style={styles.jobTitle}>{activeChat.jobTitle}</Text>
+                        {activeChat.candidateId != null ? <Text style={styles.profileHint}>Ver perfil do candidato</Text> : null}
+                      </View>
+                      {activeChat.candidateId != null ? <Feather name="chevron-right" size={18} color={colors.muted} /> : null}
+                    </Pressable>
                   </View>
+                  {profileCandidateId != null ? <CandidateProfileModal candidateId={profileCandidateId} onClose={() => setProfileCandidateId(null)} /> : null}
 
                   <ScrollView style={styles.messageScroll} contentContainerStyle={styles.messageList}>
                     {activeChat.messages.length === 0 ? (
@@ -273,7 +292,10 @@ const styles = StyleSheet.create({
   chatHeader: { minHeight: 67, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   mobileBack: { marginRight: 10 },
   chatAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentWash, alignItems: 'center', justifyContent: 'center' },
-  chatHeadingCopy: { marginLeft: 10 },
+  chatAvatarImage: { width: 40, height: 40, borderRadius: 20 },
+  profileArea: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  profileHint: { color: colors.primaryDark, fontSize: 10, marginTop: 3 },
+  chatHeadingCopy: { flex: 1, marginLeft: 10 },
   messageScroll: { flex: 1 },
   messageList: { flexGrow: 1, justifyContent: 'flex-end', padding: 16, gap: 9 },
   bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
