@@ -225,6 +225,7 @@ export default function CreateVacancyScreen() {
     const payload = {
       job_title: jobTitle,
       company_name: companyName,
+      company_description: companyDescription,
       company_sector: form.company_sector.trim(),
       job_description: jobDescription,
       requirements: isEditing ? requirements : requirements || undefined,
@@ -397,19 +398,17 @@ export default function CreateVacancyScreen() {
             styles={styles}
             colors={colors}
           />
-          {!isEditing ? (
-            <Field
-              label="Sobre a empresa *"
-              value={form.company_description}
-              onChangeText={(value) => update("company_description", value)}
-              placeholder="Apresentação breve da empresa"
-              error={errors.company_description}
-              maxLength={1000}
-              multiline
-              styles={styles}
-              colors={colors}
-            />
-          ) : null}
+          <Field
+            label={isEditing ? "Sobre a empresa" : "Sobre a empresa *"}
+            value={form.company_description}
+            onChangeText={(value) => update("company_description", value)}
+            placeholder="Apresentação breve da empresa"
+            error={errors.company_description}
+            maxLength={1000}
+            multiline
+            styles={styles}
+            colors={colors}
+          />
           </Section>
           <Section
             icon="file-text"

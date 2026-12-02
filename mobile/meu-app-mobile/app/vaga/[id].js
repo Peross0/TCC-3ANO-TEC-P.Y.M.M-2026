@@ -31,7 +31,8 @@ const CONTRACT_TYPES = {
 };
 
 export default function PublicVacancyDetailsScreen() {
-  const { id } = useLocalSearchParams();
+  const { id, mine } = useLocalSearchParams();
+  const isMyVacancy = mine === "true";
   const router = useRouter();
   const { sessionData } = useContext(SessionContext);
   const { colors, preferences, isDark } = useAppPreferences();
@@ -44,7 +45,11 @@ export default function PublicVacancyDetailsScreen() {
   useEffect(() => {
     if (!isRecruiter || !id) return undefined;
     let active = true;
-    apiFetch(`/recruiters/public-vacancies/${encodeURIComponent(String(id))}`)
+    apiFetch(
+      isMyVacancy
+        ? `/recruiters/vacancies/${encodeURIComponent(String(id))}`
+        : `/recruiters/public-vacancies/${encodeURIComponent(String(id))}`,
+    )
       .then((data) => {
         if (active) setVacancy(data.vacancy || null);
       })
@@ -60,7 +65,7 @@ export default function PublicVacancyDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [id, isRecruiter]);
+  }, [id, isMyVacancy, isRecruiter]);
 
   if (!isRecruiter)
     return <Redirect href={sessionData?.user ? "/(tabs)/home" : "/"} />;
@@ -111,7 +116,11 @@ export default function PublicVacancyDetailsScreen() {
             onPress={() => router.back()}
             style={styles.backAction}
           >
-            <Text style={styles.backActionText}>Voltar às oportunidades</Text>
+            <Text style={styles.backActionText}>
+              {isMyVacancy
+              ? "Voltar para Minhas Vagas"
+              : "Voltar às oportunidades"}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -125,6 +134,13 @@ export default function PublicVacancyDetailsScreen() {
           <Text style={styles.title}>{vacancy.job_title}</Text>
           <Text style={styles.company}>{vacancy.company_name}</Text>
           <View style={styles.metadata}>
+            {isMyVacancy ? (
+              <Metadata
+                icon={vacancy.status === "OPEN" ? "check-circle" : "slash"}
+                value={`Status: ${vacancy.status === "OPEN" ? "Ativa" : "Desativada"}`}
+                styles={styles}
+              />
+            ) : null}
             {vacancy.location ? (
               <Metadata
                 icon="map-pin"

@@ -2,15 +2,15 @@ import { Feather } from "@expo/vector-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    SectionList,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Modal,
+  SectionList,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecruiterVacancyCard from "../components/jobs/RecruiterVacancyCard";
@@ -40,6 +40,7 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [updatingVacancyId, setUpdatingVacancyId] = useState(null);
+  const [dialog, setDialog] = useState(null);
   const isRecruiter = sessionData?.user?.user_type === "RECRUITER";
 
   const loadVacancies = useCallback(
@@ -113,53 +114,68 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
   const changeStatus = (vacancy) => {
     const targetStatus = vacancy.status === "OPEN" ? "CLOSED" : "OPEN";
     const actionLabel = targetStatus === "CLOSED" ? "Desativar" : "Reativar";
-    Alert.alert(
-      `${actionLabel} vaga?`,
-      targetStatus === "CLOSED"
+    setDialog({
+      title: `${actionLabel} vaga?`,
+      message: targetStatus === "CLOSED"
         ? "A vaga deixará de aparecer para candidatos, mas continuará salva."
         : "A vaga voltará a ficar disponível para candidatos.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: actionLabel,
-          style: targetStatus === "CLOSED" ? "destructive" : "default",
-          onPress: async () => {
-            setUpdatingVacancyId(String(vacancy.id));
-            try {
-              await apiFetch(`/recruiters/vacancies/${vacancy.id}`, {
-                method: "PUT",
-                body: JSON.stringify({ status: targetStatus }),
-              });
-              await loadVacancies(1, false, true);
-              Alert.alert(
-                targetStatus === "CLOSED"
-                  ? "Vaga desativada"
-                  : "Vaga reativada",
-                targetStatus === "CLOSED"
-                  ? "A publicação foi ocultada e os dados foram preservados."
-                  : "A publicação voltou a ficar disponível.",
-              );
-            } catch (requestError) {
-              Alert.alert(
-                "Não foi possível alterar a vaga",
-                requestError.message ||
-                  "Verifique sua conexão e tente novamente.",
-              );
-            } finally {
-              setUpdatingVacancyId(null);
-            }
-          },
-        },
-      ],
-    );
+      confirmLabel: actionLabel,
+      destructive: targetStatus === "CLOSED",
+      onConfirm: async () => {
+        setUpdatingVacancyId(String(vacancy.id));
+        try {
+          await apiFetch(`/recruiters/vacancies/${vacancy.id}`, {
+            method: "PUT",
+            body: JSON.stringify({ status: targetStatus }),
+          });
+          await loadVacancies(1, false, true);
+          setDialog({
+            title: targetStatus === "CLOSED" ? "Vaga desativada" : "Vaga reativada",
+            message: targetStatus === "CLOSED"
+              ? "A publicação foi ocultada e os dados foram preservados."
+              : "A publicação voltou a ficar disponível.",
+          });
+        } catch (requestError) {
+          setDialog({
+            title: "Não foi possível alterar a vaga",
+            message: requestError.message || "Verifique sua conexão e tente novamente.",
+          });
+        } finally {
+          setUpdatingVacancyId(null);
+        }
+      },
+    });
   };
 
   const editVacancy = (vacancy) => {
     if (vacancy.status === "OPEN") {
-      Alert.alert(
-        "Vaga ativa",
-        "Para editar esta vaga, primeiro desative a publicação.",
-      );
+      setDialog({
+        title: "Vaga ativa",
+        message: "Para proteger a publicação, ela será desativada antes de abrir o formulário de edição.",
+        confirmLabel: "Desativar e editar",
+        destructive: true,
+        onConfirm: async () => {
+          setUpdatingVacancyId(String(vacancy.id));
+          try {
+            await apiFetch(`/recruiters/vacancies/${vacancy.id}`, {
+              method: "PUT",
+              body: JSON.stringify({ status: "CLOSED" }),
+            });
+            await loadVacancies(1, false, true);
+            router.push({
+              pathname: "/criar-vaga",
+              params: { vacancyId: String(vacancy.id) },
+            });
+          } catch (requestError) {
+            setDialog({
+              title: "Não foi possível editar a vaga",
+              message: requestError.message || "Verifique sua conexão e tente novamente.",
+            });
+          } finally {
+            setUpdatingVacancyId(null);
+          }
+        },
+      });
       return;
     }
     router.push({
@@ -173,6 +189,48 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Modal
+        visible={Boolean(dialog)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDialog(null)}
+      >
+        <View style={styles.dialogOverlay}>
+          <View style={styles.dialog}>
+            <Text style={styles.dialogTitle} accessibilityRole="header">
+              {dialog?.title}
+            </Text>
+            <Text style={styles.dialogMessage}>{dialog?.message}</Text>
+            <View style={styles.dialogActions}>
+              {dialog?.onConfirm ? (
+                <TouchableOpacity
+                  onPress={() => setDialog(null)}
+                  style={styles.dialogCancel}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.dialogCancelText}>Cancelar</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => {
+                  const onConfirm = dialog?.onConfirm;
+                  setDialog(null);
+                  if (onConfirm) onConfirm();
+                }}
+                style={[
+                  styles.dialogConfirm,
+                  dialog?.destructive && styles.dialogDestructive,
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.dialogConfirmText}>
+                  {dialog?.confirmLabel || "OK"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
         backgroundColor={colors.background}
@@ -188,7 +246,7 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
           </TouchableOpacity>
         ) : null}
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>Gerenciar vagas</Text>
+          <Text style={styles.title}>Minhas Vagas</Text>
           <Text style={styles.subtitle}>Publicações da sua empresa</Text>
         </View>
         <TouchableOpacity
@@ -255,6 +313,20 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
             <Text style={styles.retryText}>Tentar novamente</Text>
           </TouchableOpacity>
         </View>
+      ) : filteredVacancies.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Feather name="briefcase" size={32} color={colors.muted} />
+          <Text style={styles.emptyTitle}>
+            {search.trim()
+              ? "Nenhuma vaga encontrada"
+              : "Nenhuma vaga nesta lista"}
+          </Text>
+          <Text style={styles.emptyText}>
+            {search.trim()
+              ? "Tente outro título ou nome de empresa."
+              : "Suas publicações aparecerão nesta lista."}
+          </Text>
+        </View>
       ) : (
         <SectionList
           sections={sections}
@@ -268,26 +340,23 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
             <RecruiterVacancyCard
               index={index}
               vacancy={item}
-              onCandidates={() => router.push({ pathname: "/candidatos-vaga", params: { vacancyId: String(item.id) } })}
+              onDetails={() =>
+                router.push({
+                  pathname: "/vaga/[id]",
+                  params: { id: String(item.id), mine: "true" },
+                })
+              }
+              onCandidates={() =>
+                router.push({
+                  pathname: "/candidatos-vaga",
+                  params: { vacancyId: String(item.id) },
+                })
+              }
               onEdit={() => editVacancy(item)}
               onToggleStatus={() => changeStatus(item)}
               isUpdating={updatingVacancyId === String(item.id)}
-              canEdit={item.status !== "OPEN"}
             />
           )}
-          ListEmptyComponent={
-            <View style={styles.center}>
-              <Feather name="briefcase" size={32} color={colors.muted} />
-              <Text style={styles.emptyTitle}>
-                {search ? "Nenhuma vaga encontrada" : "Nenhuma vaga publicada"}
-              </Text>
-              <Text style={styles.emptyText}>
-                {search
-                  ? "Tente outro título ou nome de empresa."
-                  : "Suas publicações aparecerão nesta lista."}
-              </Text>
-            </View>
-          }
           onRefresh={() => {
             setRefreshing(true);
             loadVacancies(1, false, true);
@@ -313,6 +382,53 @@ function makeStyles(colors, largeText) {
   const scale = largeText ? 1.12 : 1;
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
+    dialogOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+      backgroundColor: "rgba(0,0,0,0.48)",
+    },
+    dialog: {
+      width: "100%",
+      maxWidth: 420,
+      padding: 20,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    dialogTitle: {
+      color: colors.text,
+      fontSize: 18 * scale,
+      fontWeight: "800",
+    },
+    dialogMessage: {
+      color: colors.muted,
+      fontSize: 14 * scale,
+      lineHeight: 21 * scale,
+      marginTop: 10,
+    },
+    dialogActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      flexWrap: "wrap",
+      gap: 10,
+      marginTop: 20,
+    },
+    dialogCancel: {
+      minHeight: 42,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+    },
+    dialogCancelText: { color: colors.text, fontWeight: "700" },
+    dialogConfirm: {
+      minHeight: 42,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      borderRadius: 8,
+      backgroundColor: colors.tint,
+    },
+    dialogDestructive: { backgroundColor: colors.error },
+    dialogConfirmText: { color: colors.buttonText, fontWeight: "700" },
     header: {
       flexDirection: "row",
       alignItems: "center",
@@ -395,6 +511,12 @@ function makeStyles(colors, largeText) {
       marginBottom: 8,
     },
     list: { paddingHorizontal: 18, paddingBottom: 26, flexGrow: 1 },
+    emptyState: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
     center: {
       flex: 1,
       alignItems: "center",

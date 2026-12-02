@@ -69,6 +69,7 @@ export const updateVacancySchema = z.object({
     .object({
       job_title: z.string().min(3).max(255).optional(),
       company_name: z.string().min(2).max(255).optional(),
+      company_description: z.string().trim().max(1000).optional(),
       company_sector: z.string().max(100).optional(),
       job_description: z.string().min(10).optional(),
       requirements: z.string().max(1000).optional(),

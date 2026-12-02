@@ -1,10 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import {
-    ActivityIndicator,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useAppPreferences } from "../../context/PreferencesContext";
 import FadeInView from "../ui/FadeInView";
@@ -14,6 +14,15 @@ const WORK_MODELS = {
   ONSITE: "Presencial",
   HYBRID: "Híbrido",
   REMOTE: "Remoto",
+};
+
+const CONTRACT_TYPES = {
+  CLT: "CLT",
+  PJ: "PJ",
+  INTERNSHIP: "Estágio",
+  APPRENTICE: "Aprendiz",
+  FREELANCE: "Freelance",
+  TEMPORARY: "Temporário",
 };
 
 function formatSalary(vacancy) {
@@ -37,10 +46,11 @@ function formatDate(value) {
 export default function RecruiterVacancyCard({
   vacancy,
   onPress,
+  onDetails,
   onCandidates,
   onEdit,
   onToggleStatus,
-  canEdit = vacancy.status !== "OPEN",
+  canEdit = true,
   isUpdating = false,
   compact = false,
   index = 0,
@@ -53,68 +63,58 @@ export default function RecruiterVacancyCard({
 
   return (
     <FadeInView index={index}>
-    <Card style={styles.card} {...cardProps}>
-      <View style={styles.topline}>
-        <View style={styles.heading}>
-          <Text style={styles.title} numberOfLines={2}>
-            {vacancy.job_title || "Vaga sem título"}
-          </Text>
-          <Text style={styles.company} numberOfLines={1}>
-            {vacancy.company_name || "Empresa"}
-          </Text>
-        </View>
-        {isPublic ? (
-          <Feather name="arrow-up-right" size={18} color={colors.tint} />
-        ) : (
-          <View
-            style={[
-              styles.statusBadge,
-              vacancy.status === "OPEN" ? styles.openBadge : styles.closedBadge,
-            ]}
-          >
-            <Text
+      <Card style={styles.card} {...cardProps}>
+        <View style={styles.topline}>
+          <View style={styles.heading}>
+            <Text style={styles.title} numberOfLines={2}>
+              {vacancy.job_title || "Vaga sem título"}
+            </Text>
+            <Text style={styles.company} numberOfLines={1}>
+              {vacancy.company_name || "Empresa"}
+            </Text>
+          </View>
+          {!isPublic && onDetails ? (
+            <TouchableOpacity
+              onPress={onDetails}
+              style={styles.detailsButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver detalhes da vaga ${vacancy.job_title || ""}`}
+            >
+              <Feather name="eye" size={17} color={colors.tint} />
+            </TouchableOpacity>
+          ) : null}
+          {isPublic ? (
+            <Feather name="arrow-up-right" size={18} color={colors.tint} />
+          ) : (
+            <View
               style={[
-                styles.statusText,
-                vacancy.status === "OPEN" ? styles.openText : styles.closedText,
+                styles.statusBadge,
+                vacancy.status === "OPEN"
+                  ? styles.openBadge
+                  : styles.closedBadge,
               ]}
             >
-              {vacancy.status === "OPEN" ? "Ativa" : "Encerrada"}
-            </Text>
-          </View>
-        )}
-      </View>
+              <Text
+                style={[
+                  styles.statusText,
+                  vacancy.status === "OPEN"
+                    ? styles.openText
+                    : styles.closedText,
+                ]}
+              >
+                {vacancy.status === "OPEN" ? "Ativa" : "Desativada"}
+              </Text>
+            </View>
+          )}
+        </View>
 
-      {isPublic ? (
-        <>
-          {!compact && vacancy.job_description ? (
-            <Text style={styles.description} numberOfLines={3}>
-              {vacancy.job_description}
-            </Text>
-          ) : null}
-          <View style={styles.metadata}>
-            {vacancy.location ? (
-              <Metadata
-                icon="map-pin"
-                text={vacancy.location}
-                styles={styles}
-              />
+        {isPublic ? (
+          <>
+            {!compact && vacancy.job_description ? (
+              <Text style={styles.description} numberOfLines={3}>
+                {vacancy.job_description}
+              </Text>
             ) : null}
-            {vacancy.work_model ? (
-              <Metadata
-                icon="briefcase"
-                text={WORK_MODELS[vacancy.work_model] || vacancy.work_model}
-                styles={styles}
-              />
-            ) : null}
-          </View>
-          <View style={styles.bottomline}>
-            <Text style={styles.salary}>{formatSalary(vacancy)}</Text>
-            <Text style={styles.date}>{formatDate(vacancy.created_at)}</Text>
-          </View>
-        </>
-      ) : (
-        <>
-          {!compact ? (
             <View style={styles.metadata}>
               {vacancy.location ? (
                 <Metadata
@@ -130,113 +130,159 @@ export default function RecruiterVacancyCard({
                   styles={styles}
                 />
               ) : null}
-            </View>
-          ) : null}
-          <View style={styles.bottomline}>
-            <View style={styles.ownMetadata}>
-              <Metadata
-                icon="calendar"
-                text={formatDate(vacancy.created_at)}
-                styles={styles}
-              />
-              <Metadata
-                icon="users"
-                text={`${Number(vacancy.applicant_count || 0)} candidatos`}
-                styles={styles}
-              />
-            </View>
-          </View>
-          {onEdit || onToggleStatus ? (
-            <View style={styles.manageActions}>
-              {onCandidates ? (
-                <TouchableOpacity
-                  onPress={onCandidates}
-                  style={styles.manageButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver candidatos da vaga ${vacancy.job_title || ''}`}
-                >
-                  <Feather name="users" size={14} color={colors.tint} />
-                  <Text style={styles.manageButtonText}>Candidatos</Text>
-                </TouchableOpacity>
-              ) : null}
-              {onEdit ? (
-                <TouchableOpacity
-                  onPress={onEdit}
-                  disabled={!canEdit || isUpdating}
-                  style={[
-                    styles.manageButton,
-                    !canEdit && styles.manageButtonDisabled,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Editar vaga"
-                  accessibilityHint={
-                    !canEdit ? "Desative a vaga antes de editar." : undefined
+              {vacancy.contract_type ? (
+                <Metadata
+                  icon="file-text"
+                  text={
+                    CONTRACT_TYPES[vacancy.contract_type] ||
+                    vacancy.contract_type
                   }
-                  accessibilityState={{ disabled: !canEdit || isUpdating }}
-                >
-                  <Feather
-                    name="edit-2"
-                    size={14}
-                    color={canEdit ? colors.tint : colors.muted}
+                  styles={styles}
+                />
+              ) : null}
+            </View>
+            <View style={styles.bottomline}>
+              <Text style={styles.salary}>{formatSalary(vacancy)}</Text>
+              <Text style={styles.date}>{formatDate(vacancy.created_at)}</Text>
+            </View>
+          </>
+        ) : (
+          <>
+            {!compact ? (
+              <View style={styles.metadata}>
+                {vacancy.location ? (
+                  <Metadata
+                    icon="map-pin"
+                    text={vacancy.location}
+                    styles={styles}
                   />
-                  <Text
-                    style={[
-                      styles.manageButtonText,
-                      !canEdit && styles.manageButtonTextDisabled,
-                    ]}
-                  >
-                    Editar
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-              {onToggleStatus ? (
-                <TouchableOpacity
-                  onPress={onToggleStatus}
-                  disabled={isUpdating}
-                  style={[
-                    styles.manageButton,
-                    vacancy.status === "OPEN"
-                      ? styles.deactivateButton
-                      : styles.reactivateButton,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    vacancy.status === "OPEN"
-                      ? "Desativar vaga"
-                      : "Reativar vaga"
-                  }
-                  accessibilityState={{ disabled: isUpdating }}
-                >
-                  {isUpdating ? (
-                    <ActivityIndicator size="small" color={colors.tint} />
-                  ) : (
-                    <Feather
-                      name={
-                        vacancy.status === "OPEN"
-                          ? "pause-circle"
-                          : "play-circle"
-                      }
-                      size={15}
-                      color={
-                        vacancy.status === "OPEN" ? colors.error : colors.tint
-                      }
-                    />
-                  )}
-                  <Text style={styles.manageButtonText}>
-                    {vacancy.status === "OPEN" ? "Desativar" : "Reativar"}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+                ) : null}
+                {vacancy.work_model ? (
+                  <Metadata
+                    icon="briefcase"
+                    text={WORK_MODELS[vacancy.work_model] || vacancy.work_model}
+                    styles={styles}
+                  />
+                ) : null}
+                {vacancy.contract_type ? (
+                  <Metadata
+                    icon="file-text"
+                    text={
+                      CONTRACT_TYPES[vacancy.contract_type] ||
+                      vacancy.contract_type
+                    }
+                    styles={styles}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+            <View style={styles.bottomline}>
+              <View style={styles.ownMetadata}>
+                <Metadata
+                  icon="calendar"
+                  text={formatDate(vacancy.created_at)}
+                  styles={styles}
+                />
+                <Metadata
+                  icon="users"
+                  text={`${Number(vacancy.applicant_count || 0)} candidatos`}
+                  styles={styles}
+                />
+              </View>
             </View>
-          ) : null}
-          {onEdit && !canEdit ? (
-            <Text style={styles.editHint}>
-              Desative a publicação para editar.
-            </Text>
-          ) : null}
-        </>
-      )}
-    </Card>
+            {onEdit || onToggleStatus ? (
+              <View style={styles.manageActions}>
+                {onCandidates ? (
+                  <TouchableOpacity
+                    onPress={onCandidates}
+                    style={styles.manageButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver candidatos da vaga ${vacancy.job_title || ""}`}
+                  >
+                    <Feather name="users" size={14} color={colors.tint} />
+                    <Text style={styles.manageButtonText}>Candidatos</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {onEdit ? (
+                  <TouchableOpacity
+                    onPress={onEdit}
+                    disabled={!canEdit || isUpdating}
+                    style={[
+                      styles.manageButton,
+                      !canEdit && styles.manageButtonDisabled,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Editar vaga"
+                    accessibilityHint={
+                      vacancy.status === "OPEN"
+                        ? "A vaga será desativada antes de abrir o formulário de edição."
+                        : undefined
+                    }
+                    accessibilityState={{ disabled: !canEdit || isUpdating }}
+                  >
+                    <Feather
+                      name="edit-2"
+                      size={14}
+                      color={canEdit ? colors.tint : colors.muted}
+                    />
+                    <Text
+                      style={[
+                        styles.manageButtonText,
+                        !canEdit && styles.manageButtonTextDisabled,
+                      ]}
+                    >
+                      Editar
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                {onToggleStatus ? (
+                  <TouchableOpacity
+                    onPress={onToggleStatus}
+                    disabled={isUpdating}
+                    style={[
+                      styles.manageButton,
+                      vacancy.status === "OPEN"
+                        ? styles.deactivateButton
+                        : styles.reactivateButton,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      vacancy.status === "OPEN"
+                        ? "Desativar vaga"
+                        : "Reativar vaga"
+                    }
+                    accessibilityState={{ disabled: isUpdating }}
+                  >
+                    {isUpdating ? (
+                      <ActivityIndicator size="small" color={colors.tint} />
+                    ) : (
+                      <Feather
+                        name={
+                          vacancy.status === "OPEN"
+                            ? "pause-circle"
+                            : "play-circle"
+                        }
+                        size={15}
+                        color={
+                          vacancy.status === "OPEN" ? colors.error : colors.tint
+                        }
+                      />
+                    )}
+                    <Text style={styles.manageButtonText}>
+                      {vacancy.status === "OPEN" ? "Desativar" : "Reativar"}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : null}
+            {onEdit && vacancy.status === "OPEN" ? (
+              <Text style={styles.editHint}>
+                A publicação será desativada antes da edição.
+              </Text>
+            ) : null}
+          </>
+        )}
+      </Card>
     </FadeInView>
   );
 }
@@ -265,6 +311,14 @@ function makeStyles(colors, largeText) {
     },
     topline: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
     heading: { flex: 1 },
+    detailsButton: {
+      width: 34,
+      height: 34,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 8,
+      backgroundColor: colors.primaryWash,
+    },
     title: { color: colors.text, fontSize: 16 * scale, fontWeight: "800" },
     company: { color: colors.muted, fontSize: 13 * scale, marginTop: 4 },
     description: {

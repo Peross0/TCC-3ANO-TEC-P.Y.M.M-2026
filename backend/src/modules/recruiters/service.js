@@ -552,6 +552,7 @@ export async function updateVacancy(userId, vacancyId, data) {
   const allowedFields = [
     "job_title",
     "company_name",
+    "company_description",
     "company_sector",
     "job_description",
     "requirements",
@@ -568,7 +569,10 @@ export async function updateVacancy(userId, vacancyId, data) {
   const updateData = {};
   for (const field of allowedFields) {
     if (data[field] !== undefined) {
-      updateData[field] = data[field];
+      updateData[field] =
+        field === "company_description"
+          ? data[field]?.trim() || null
+          : data[field];
     }
   }
   if (data.contract_type !== undefined) {
