@@ -41,7 +41,8 @@ async function readStoredValue(key) {
 
 async function writeStoredValue(key, value) {
   if (Platform.OS === 'web') {
-    globalThis.localStorage?.setItem(key, value);
+    if (!globalThis.localStorage) throw new Error('O armazenamento local não está disponível.');
+    globalThis.localStorage.setItem(key, value);
     return;
   }
   await SecureStore.setItemAsync(key, value);
@@ -49,14 +50,18 @@ async function writeStoredValue(key, value) {
 
 async function deleteStoredValue(key) {
   if (Platform.OS === 'web') {
-    globalThis.localStorage?.removeItem(key);
+    if (!globalThis.localStorage) throw new Error('O armazenamento local não está disponível.');
+    globalThis.localStorage.removeItem(key);
     return;
   }
   await SecureStore.deleteItemAsync(key);
 }
 
 export const getToken = () => readStoredValue(TOKEN_KEY);
-export const saveToken = (token) => writeStoredValue(TOKEN_KEY, token);
+export const saveToken = (token) => {
+  if (typeof token !== 'string' || !token) throw new Error('O servidor não retornou uma sessão válida.');
+  return writeStoredValue(TOKEN_KEY, token);
+};
 export const clearToken = async () => {
   try {
     const token = await getToken();
@@ -64,8 +69,8 @@ export const clearToken = async () => {
       await fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'X-Client-Platform': 'mobile' },
-      }).catch(() => {
-        // Se logout falhar no servidor, continua localmente
+      }).catch((error) => {
+        console.warn('Não foi possível encerrar a sessão no servidor:', error);
       });
     }
   } catch (error) {
@@ -73,11 +78,7 @@ export const clearToken = async () => {
     console.error('Erro ao fazer logout no servidor:', error);
   }
   
-  try {
-    await deleteStoredValue(TOKEN_KEY);
-  } catch (error) {
-    console.error('Erro ao limpar token local:', error);
-  }
+  await deleteStoredValue(TOKEN_KEY);
 };
 const THEME_KEY = 'conecta_facil_theme';
 export const getStoredTheme = async () => ((await readStoredValue(THEME_KEY)) === 'light' ? 'light' : 'dark');

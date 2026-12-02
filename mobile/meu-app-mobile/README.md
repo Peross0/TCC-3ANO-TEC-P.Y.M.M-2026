@@ -27,3 +27,7 @@ As telas continuam dentro de `app/` para preservar as rotas automáticas do Expo
 Em Configurações > Acessibilidade, é possível selecionar paletas para protanopia, deuteranopia ou tritanopia. A opção é aplicada às cores de destaque do app e sincronizada com a conta.
 
 Web e mobile devem apontar `EXPO_PUBLIC_API_URL` para a mesma API, terminada em `/api`; em dispositivos físicos, o endereço precisa ser acessível pela rede do dispositivo. Em produção use HTTPS e configure a URL antes do build. O banco SQLite e `DOCUMENT_UPLOAD_DIR` do backend precisam estar em volumes persistentes, não apenas no sistema de arquivos temporário de um contêiner.
+
+O token de sessão é mantido no SecureStore do dispositivo; na inicialização o app consulta a API novamente e permite tentar de novo caso ela esteja indisponível. Perfis, imagens, documentos, vagas, interesses, mensagens e preferências dependem dos dados persistidos no backend. Arquivos selecionados são enviados ao servidor; a cópia temporária usada para abrir um documento é baixada novamente quando necessário.
+
+A recuperação sem sessão usa o endpoint existente `/auth/reset-password` e confirma a nova senha pelo login. Um fluxo que permite alterar a senha apenas com o e-mail, sem comprovar a identidade, expõe as contas a tomada por terceiros; eliminar esse risco exige alterações no backend e um processo de verificação.

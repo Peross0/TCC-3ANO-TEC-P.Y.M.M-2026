@@ -160,9 +160,11 @@ export default function LoadingScreen() {
     loading.current = true;
     setErrorMessage('');
     const minimumSkeletonDuration = wait(MIN_SKELETON_DURATION_MS);
+    let sessionValidated = false;
 
     try {
       const { user } = await apiFetch('/auth/me');
+      sessionValidated = true;
       const isCandidate = user.user_type === 'CANDIDATE';
       const isRecruiter = user.user_type === 'RECRUITER';
       const profileRequest = isCandidate
@@ -202,8 +204,13 @@ export default function LoadingScreen() {
       router.replace('/(tabs)/home');
     } catch (error) {
       await minimumSkeletonDuration;
-      if (error.status === 401 || error.status === 403) {
-        await clearToken();
+      if (!sessionValidated && (error.status === 401 || error.status === 403)) {
+        try {
+          await clearToken();
+        } catch (storageError) {
+          setErrorMessage(`Não foi possível limpar a sessão expirada: ${storageError.message}`);
+          return;
+        }
       }
       setErrorMessage(error instanceof TypeError
         ? 'Não foi possível conectar ao servidor. Verifique sua rede e tente novamente.'
@@ -220,9 +227,13 @@ export default function LoadingScreen() {
   }, [loadAccount]);
 
   const returnToLogin = async () => {
-    await clearToken();
-    setSessionData(null);
-    router.replace('/');
+    try {
+      await clearToken();
+      setSessionData(null);
+      router.replace('/');
+    } catch (error) {
+      setErrorMessage(`Não foi possível limpar a sessão neste dispositivo: ${error.message}`);
+    }
   };
 
   return (

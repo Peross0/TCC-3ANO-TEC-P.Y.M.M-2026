@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
+    Alert,
     RefreshControl,
     ScrollView,
     StatusBar,
@@ -160,9 +161,13 @@ export default function RecruiterHome() {
 
   const logout = async () => {
     setShowProfileMenu(false);
-    await clearToken();
-    setSessionData(null);
-    router.replace("/");
+    try {
+      await clearToken();
+      setSessionData(null);
+      router.replace("/");
+    } catch (error) {
+      Alert.alert("Não foi possível sair", error.message);
+    }
   };
 
   const firstName = String(profile.full_name || user?.full_name || "recrutador")

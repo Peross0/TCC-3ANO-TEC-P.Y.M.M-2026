@@ -18,7 +18,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppPreferences } from "../context/PreferencesContext";
 import {
     apiFetch,
-    clearToken,
     getToken,
     hasSeenOnboarding,
     markOnboardingSeen,
@@ -386,29 +385,13 @@ export default function EntryScreen() {
         Platform.OS === "web" &&
         typeof globalThis.location !== "undefined" &&
         new URLSearchParams(globalThis.location.search).get("firstRun") === "1";
-      let loadExistingSession = false;
-
       try {
         const [token, onboardingSeen] = await Promise.all([
           getToken(),
           showFirstRunPreview ? Promise.resolve(false) : hasSeenOnboarding(),
         ]);
-        if (token && !showFirstRunPreview) {
-          try {
-            await apiFetch("/auth/me", { token, timeoutMs: 2200 });
-            loadExistingSession = true;
-          } catch (error) {
-            if (error.status === 401 || error.status === 403) {
-              await clearToken();
-            } else {
-              setStartupMessage(
-                "Não foi possível validar sua sessão. Entre novamente com sua conta.",
-              );
-            }
-          }
-        }
         await waitForSplash();
-        if (loadExistingSession) {
+        if (token && !showFirstRunPreview) {
           router.replace("/carregando");
           return;
         }

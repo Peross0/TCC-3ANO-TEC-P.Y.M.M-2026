@@ -30,7 +30,6 @@ export default function EsqueciMinhaSenhaScreen() {
 
   const handleSubmit = async () => {
     if (isSubmitting || success) return;
-    if (origem !== 'configuracoes') return;
     setSuccess(false);
     if (!email.trim() || !password || !confirmPassword) {
       setErrorMessage('Preencha todos os campos.');
@@ -57,15 +56,15 @@ export default function EsqueciMinhaSenhaScreen() {
         new_password: password,
         confirm_password: confirmPassword,
       });
-      const token = await getToken();
-      if (!token) {
-        setErrorMessage('Sua sessão não está disponível. Entre novamente para alterar a senha.');
-        return;
-      }
-      const result = await apiFetch('/auth/change-password-with-session', { method: 'POST', token, body });
-      setPassword('');
-      setConfirmPassword('');
       if (origem === 'configuracoes') {
+        const token = await getToken();
+        if (!token) {
+          setErrorMessage('Sua sessão não está disponível. Entre novamente para alterar a senha.');
+          return;
+        }
+        const result = await apiFetch('/auth/change-password-with-session', { method: 'POST', token, body });
+        setPassword('');
+        setConfirmPassword('');
         if (!result.token) {
           setErrorMessage('A senha foi alterada, mas o servidor não retornou uma nova sessão. Entre novamente.');
           return;
@@ -76,6 +75,24 @@ export default function EsqueciMinhaSenhaScreen() {
           setErrorMessage('A senha foi alterada, mas não foi possível salvar a nova sessão. Entre novamente.');
           return;
         }
+      } else {
+        await apiFetch('/auth/reset-password', { method: 'POST', token: null, body });
+        try {
+          const login = await apiFetch('/auth/login', {
+            method: 'POST',
+            token: null,
+            body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+          });
+          if (!login.token || !login.user) throw new Error('O servidor não retornou uma sessão válida.');
+          await saveToken(login.token);
+        } catch (error) {
+          setPassword('');
+          setConfirmPassword('');
+          setErrorMessage(`A solicitação foi aceita, mas não foi possível confirmar o acesso com a nova senha: ${error.message}. Tente entrar pelo login.`);
+          return;
+        }
+        setPassword('');
+        setConfirmPassword('');
       }
       setSuccess(true);
     } catch (error) {
@@ -95,9 +112,8 @@ export default function EsqueciMinhaSenhaScreen() {
           <View style={styles.card}>
             <View style={styles.icon}><Feather name="lock" size={24} color={colors.tint} /></View>
             <Text style={styles.title}>Esqueci minha senha</Text>
-            <Text style={styles.subtitle}>{origem === 'configuracoes' ? 'Use sua sessão ativa para alterar a senha.' : 'A recuperação de senha está indisponível. Entre em contato com o suporte para recuperar o acesso.'}</Text>
+            <Text style={styles.subtitle}>{origem === 'configuracoes' ? 'Use sua sessão ativa para alterar a senha.' : 'Informe o e-mail cadastrado e escolha uma nova senha.'}</Text>
 
-            {origem === 'configuracoes' && <>
             <Text style={styles.label}>E-mail cadastrado</Text>
             <TextInput
               style={styles.input}
@@ -148,14 +164,18 @@ export default function EsqueciMinhaSenhaScreen() {
             )}
             {success && (
               <Text style={styles.successMessage} accessibilityLiveRegion="polite">
-                Senha alterada com sucesso.
+                Senha alterada com sucesso{origem === 'configuracoes' ? '.' : ' e acesso confirmado.'}
               </Text>
             )}
 
-            <TouchableOpacity style={[styles.button, (isSubmitting || success) && styles.disabledButton]} onPress={handleSubmit} disabled={isSubmitting || success} accessibilityRole="button">
-              <Text style={styles.buttonText}>{isSubmitting ? 'Salvando...' : 'Redefinir senha'}</Text>
+            <TouchableOpacity
+              style={[styles.button, (isSubmitting || (success && origem === 'configuracoes')) && styles.disabledButton]}
+              onPress={success && origem !== 'configuracoes' ? () => router.replace('/carregando') : handleSubmit}
+              disabled={isSubmitting || (success && origem === 'configuracoes')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>{isSubmitting ? 'Salvando...' : success && origem !== 'configuracoes' ? 'Entrar' : 'Redefinir senha'}</Text>
             </TouchableOpacity>
-            </>}
             <TouchableOpacity style={styles.backButton} onPress={() => origem === 'configuracoes' ? router.back() : router.replace('/')} accessibilityRole="button">
               <Text style={styles.backText}>{origem === 'configuracoes' ? 'Voltar às configurações' : 'Voltar para o login'}</Text>
             </TouchableOpacity>

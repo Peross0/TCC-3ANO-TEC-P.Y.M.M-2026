@@ -60,10 +60,12 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
         );
         setPage(requestedPage);
         setTotalPages(data.pagination?.totalPages || 1);
+        return true;
       } catch (requestError) {
         setError(
           requestError.message || "Não foi possível carregar suas vagas.",
         );
+        return false;
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -128,7 +130,17 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
             method: "PUT",
             body: JSON.stringify({ status: targetStatus }),
           });
-          await loadVacancies(1, false, true);
+          const { vacancy: updatedVacancy } = await apiFetch(`/recruiters/vacancies/${vacancy.id}`);
+          if (updatedVacancy?.status !== targetStatus) {
+            throw new Error("Não foi possível confirmar o novo status da vaga.");
+          }
+          if (!(await loadVacancies(1, false, true))) {
+            setDialog({
+              title: "Status atualizado",
+              message: "A alteração foi confirmada, mas não foi possível atualizar a lista. Tente carregá-la novamente.",
+            });
+            return;
+          }
           setDialog({
             title: targetStatus === "CLOSED" ? "Vaga desativada" : "Vaga reativada",
             message: targetStatus === "CLOSED"
@@ -137,7 +149,7 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
           });
         } catch (requestError) {
           setDialog({
-            title: "Não foi possível alterar a vaga",
+            title: "Não foi possível confirmar a alteração",
             message: requestError.message || "Verifique sua conexão e tente novamente.",
           });
         } finally {
@@ -161,14 +173,24 @@ export default function MyVacanciesScreen({ inTab = false } = {}) {
               method: "PUT",
               body: JSON.stringify({ status: "CLOSED" }),
             });
-            await loadVacancies(1, false, true);
+            const { vacancy: updatedVacancy } = await apiFetch(`/recruiters/vacancies/${vacancy.id}`);
+            if (updatedVacancy?.status !== "CLOSED") {
+              throw new Error("Não foi possível confirmar a desativação da vaga.");
+            }
+            if (!(await loadVacancies(1, false, true))) {
+              setDialog({
+                title: "Vaga desativada",
+                message: "A alteração foi confirmada, mas não foi possível atualizar a lista. Tente carregá-la novamente.",
+              });
+              return;
+            }
             router.push({
               pathname: "/criar-vaga",
               params: { vacancyId: String(vacancy.id) },
             });
           } catch (requestError) {
             setDialog({
-              title: "Não foi possível editar a vaga",
+              title: "Não foi possível confirmar a desativação",
               message: requestError.message || "Verifique sua conexão e tente novamente.",
             });
           } finally {
