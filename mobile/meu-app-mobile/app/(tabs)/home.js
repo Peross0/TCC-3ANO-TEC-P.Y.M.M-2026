@@ -21,6 +21,7 @@ import AnimatedScreen from "../../components/layout/AnimatedScreen";
 import { useAppPreferences } from "../../context/PreferencesContext";
 import { SessionContext } from "../../context/SessionContext";
 import { apiFetch, clearToken, getAssetUrl } from "../../lib/api";
+import { filterAdminVacancies, loadAdminVacancies } from "../../lib/adminVacancies";
 import { formatBrasiliaDateTime, parseApiDate } from "../../lib/dateTime";
 
 import JobCard from "../../components/jobs/JobCard";
@@ -105,7 +106,7 @@ const normalizeJob = (vacancy, now) => ({
   category: vacancy.company_sector || "Empresa",
   location: vacancy.location || "",
   workModel: vacancy.work_model || "",
-  contractType: vacancy.contract_type || "",
+  contractType: vacancy.contract_type_override || vacancy.contract_type || "",
   timeAgo: formatTimeAgo(vacancy.created_at, now),
   createdAt: parseApiDate(vacancy.created_at) || new Date(0),
   dateTimeLabel: formatBrasiliaDateTime(vacancy.created_at),
@@ -140,6 +141,7 @@ function CandidateHomeScreen() {
   const { colors, preferences, isDark } = useAppPreferences();
   const styles = makeStyles(colors, preferences.large_text);
   const isEmployer = sessionData?.user?.user_type === "RECRUITER";
+  const isAdmin = sessionData?.user?.user_type === "ADMIN";
   const favoriteVacancyIds = sessionData?.favoriteVacancyIds || [];
 
   const [selectedFilter, setSelectedFilter] = useState("Todas");
@@ -181,6 +183,7 @@ function CandidateHomeScreen() {
   }, []);
 
   useEffect(() => {
+    if (isAdmin) return;
     const carregarVagas = async () => {
       try {
         if (isEmployer) {
@@ -225,7 +228,7 @@ function CandidateHomeScreen() {
     };
 
     carregarVagas();
-  }, [isEmployer, setSessionData, sessionData?.recruiterVacanciesUpdatedAt]);
+  }, [isAdmin, isEmployer, setSessionData, sessionData?.recruiterVacanciesUpdatedAt]);
 
   useEffect(() => {
     if (isEmployer) return undefined;
@@ -261,12 +264,12 @@ function CandidateHomeScreen() {
           params.set("company_sector", vacancyFilters.sector.trim());
 
         try {
-          const data = await apiFetch(
-            `/candidates/vacancies?${params.toString()}`,
-          );
+          const vacancies = isAdmin
+            ? filterAdminVacancies(await loadAdminVacancies(apiFetch), vacancyFilters, searchQuery)
+            : (await apiFetch(`/candidates/vacancies?${params.toString()}`)).vacancies || [];
           if (active) {
             setJobs(
-              (data.vacancies || []).map((vacancy) =>
+              vacancies.map((vacancy) =>
                 normalizeJob(vacancy, Date.now()),
               ),
             );
@@ -288,7 +291,7 @@ function CandidateHomeScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [isEmployer, searchQuery, vacancyFilters, jobsReloadKey]);
+  }, [isAdmin, isEmployer, searchQuery, vacancyFilters, jobsReloadKey]);
 
   const applyToJob = async (vacancyId) => {
     if (applyingToJob !== null) return;
@@ -1119,6 +1122,7 @@ function CandidateHomeScreen() {
                       <JobCard
                         item={job}
                         index={index}
+                        showActions={!isAdmin}
                         onApply={applyToJob}
                         isApplied={appliedVacancyIdSet.has(
                           String(job.vacancyId),

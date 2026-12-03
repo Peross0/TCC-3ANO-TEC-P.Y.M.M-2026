@@ -12,6 +12,7 @@ export default function JobCard({
   isFavorite = false,
   isSavingFavorite = false,
   onToggleFavorite,
+  showActions = true,
   index = 0,
 }) {
   const { colors, preferences } = useAppPreferences();
@@ -50,7 +51,7 @@ export default function JobCard({
         </View>
 
         
-        <View style={styles.actionButtons}>
+        {showActions && <View style={styles.actionButtons}>
           <TouchableOpacity
             style={[styles.bookmarkButton, isFavorite && styles.bookmarkSelected]}
             onPress={() => onToggleFavorite?.(item.vacancyId)}
@@ -77,7 +78,7 @@ export default function JobCard({
               {isApplying ? 'Processando...' : isApplied ? 'Interesse registrado' : 'Tenho interesse'}
             </Text>
           </TouchableOpacity>
-        </View>
+        </View>}
       </View>
     </View>
     </FadeInView>
