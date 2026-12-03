@@ -22,6 +22,7 @@ import AnimatedScreen from "../components/layout/AnimatedScreen";
 import { useAppPreferences } from "../context/PreferencesContext";
 import { SessionContext } from "../context/SessionContext";
 import { apiFetch, getAssetUrl } from "../lib/api";
+import { selectAndUploadCompanyLogo } from "../lib/companyLogo";
 import { formatDocumentSize, openDocumentFile } from "../lib/documentFiles";
 
 export default function PerfilScreen() {
@@ -179,36 +180,17 @@ export default function PerfilScreen() {
 
   const changeCompanyLogo = async () => {
     if (isUploadingCompanyLogo) return;
+    setIsUploadingCompanyLogo(true);
     try {
-      const selection = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.85,
-      });
-      if (selection.canceled || !selection.assets?.length) return;
-      const asset = selection.assets[0];
-      const formData = new FormData();
-      if (Platform.OS === "web" && asset.file) {
-        formData.append("company_logo", asset.file, asset.fileName || "company-logo.jpg");
-      } else {
-        formData.append("company_logo", {
-          uri: asset.uri,
-          name: asset.fileName || "company-logo.jpg",
-          type: asset.mimeType || "image/jpeg",
-        });
-      }
-      setIsUploadingCompanyLogo(true);
-      const result = await apiFetch("/recruiters/company/logo", { method: "POST", body: formData });
-      const logoUrl = result.company_logo_url;
-      if (!logoUrl) throw new Error("O servidor não retornou o logo da empresa.");
+      const logoUrl = await selectAndUploadCompanyLogo();
+      if (!logoUrl) return;
       setCompanyLogoUri(getAssetUrl(logoUrl));
       setSessionData((current) => ({
         ...current,
         user: { ...current.user, company_logo_url: logoUrl },
         profile: { ...current.profile, company_logo_url: logoUrl },
       }));
-      Alert.alert("Logo atualizado", result.message || "A imagem da empresa foi atualizada.");
+      Alert.alert("Logo atualizado", "A imagem da empresa foi atualizada.");
     } catch (error) {
       Alert.alert("Não foi possível atualizar o logo", error.message || "Tente novamente.");
     } finally {
